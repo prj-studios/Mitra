@@ -1,0 +1,75 @@
+
+{
+  "entities": {
+    "BusinessProfile": {
+      "title": "Business Profile",
+      "description": "Represents a business account or route (e.g., 'Morning Route').",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "Member": {
+      "title": "Dairy Member",
+      "description": "A member associated with a business profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "displayOrder": { "type": "number" }
+      },
+      "required": ["name", "displayOrder"]
+    },
+    "Transaction": {
+      "title": "Ledger Transaction",
+      "description": "A consumption record for a specific product and member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "memberId": { "type": "string" },
+        "productType": { "type": "string", "enum": ["Milk", "Paneer", "Ghee", "Dahi"] },
+        "date": { "type": "string", "format": "date" },
+        "quantityMain": { "type": "number" },
+        "quantitySub": { "type": "number" },
+        "rate": { "type": "number" },
+        "totalAmount": { "type": "number" }
+      },
+      "required": ["memberId", "productType", "date", "totalAmount"]
+    },
+    "PriceConfig": {
+      "title": "Price Configuration",
+      "description": "The rates for products in a specific business profile.",
+      "type": "object",
+      "properties": {
+        "Milk": { "type": "number" },
+        "Paneer": { "type": "number" },
+        "Ghee": { "type": "number" },
+        "Dahi": { "type": "number" }
+      }
+    }
+  },
+  "auth": {
+    "providers": ["password"]
+  },
+  "firestore": {
+    "/users/{userId}/profiles": {
+      "schema": "BusinessProfile",
+      "description": "A list of business profiles owned by the user."
+    },
+    "/users/{userId}/profiles/{profileId}/members": {
+      "schema": "Member",
+      "description": "Members belonging to a specific business profile."
+    },
+    "/users/{userId}/profiles/{profileId}/transactions": {
+      "schema": "Transaction",
+      "description": "Consumption transactions for members of this profile."
+    },
+    "/users/{userId}/profiles/{profileId}/config/prices": {
+      "schema": "PriceConfig",
+      "description": "Product prices for this profile."
+    }
+  }
+}

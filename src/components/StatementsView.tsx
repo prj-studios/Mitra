@@ -1,10 +1,10 @@
 
 "use client"
 
-import React, { useState, useEffect } from 'react';
-import { format, subDays, startOfMonth, endOfMonth, parseISO, startOfDay } from 'date-fns';
+import React, { useState, useMemo } from 'react';
+import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, parseISO, startOfDay } from 'date-fns';
 import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
-import { storage, Member, Transaction } from '@/lib/storage';
+import { Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,14 +12,18 @@ import { memberAccountSummary } from '@/ai/flows/member-account-summary';
 import { toast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
+import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy } from 'firebase/firestore';
 
 interface StatementsViewProps {
   onBack?: () => void;
+  activeProfileId: string;
 }
 
-export function StatementsView({ onBack }: StatementsViewProps) {
-  const [members, setMembers] = useState<Member[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+export function StatementsView({ onBack, activeProfileId }: StatementsViewProps) {
+  const db = useFirestore();
+  const { user } = useUser();
+  
   const [aiSummaries, setAiSummaries] = useState<Record<string, string>>({});
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
@@ -28,12 +32,22 @@ export function StatementsView({ onBack }: StatementsViewProps) {
     to: new Date()
   });
 
-  useEffect(() => {
-    setMembers(storage.getMembers());
-    setTransactions(storage.getTransactions());
-  }, []);
+  const membersQuery = useMemoFirebase(() => {
+    if (!db || !user || !activeProfileId) return null;
+    return query(collection(db, 'users', user.uid, 'profiles', activeProfileId, 'members'), orderBy('displayOrder', 'asc'));
+  }, [db, user, activeProfileId]);
+
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!db || !user || !activeProfileId) return null;
+    return query(collection(db, 'users', user.uid, 'profiles', activeProfileId, 'transactions'));
+  }, [db, user, activeProfileId]);
+
+  const { data: members } = useCollection<Member>(membersQuery);
+  const { data: transactions } = useCollection<Transaction>(transactionsQuery);
 
   const getAggregatedData = (start: Date, end: Date) => {
+    if (!members || !transactions) return [];
+
     const startStr = format(start, 'yyyy-MM-dd');
     const endStr = format(end, 'yyyy-MM-dd');
     
@@ -62,9 +76,9 @@ export function StatementsView({ onBack }: StatementsViewProps) {
     }).filter(m => m.txCount > 0).sort((a, b) => b.totalAmount - a.totalAmount);
   };
 
-  const weeklyData = getAggregatedData(subDays(new Date(), 7), new Date());
-  const monthlyData = getAggregatedData(startOfMonth(new Date()), endOfMonth(new Date()));
-  const customData = getAggregatedData(customRange.from, customRange.to);
+  const weeklyData = useMemo(() => getAggregatedData(subDays(new Date(), 7), new Date()), [members, transactions]);
+  const monthlyData = useMemo(() => getAggregatedData(startOfMonth(new Date()), endOfMonth(new Date())), [members, transactions]);
+  const customData = useMemo(() => getAggregatedData(customRange.from, customRange.to), [members, transactions, customRange]);
 
   const generateAiSummary = async (memberData: any) => {
     setLoadingAi(memberData.id);
@@ -89,18 +103,18 @@ export function StatementsView({ onBack }: StatementsViewProps) {
 
   const handleExport = () => {
     const data = {
-      members: storage.getMembers(),
-      transactions: storage.getTransactions()
+      members: members || [],
+      transactions: transactions || []
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `MilkMitra_Export_${format(new Date(), 'yyyyMMdd')}.json`;
+    link.download = `MilkMitra_CloudExport_${format(new Date(), 'yyyyMMdd')}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast({ title: "Data Exported", description: "JSON file ready for backup or import." });
+    toast({ title: "Cloud Data Exported", description: "JSON file ready for backup or import." });
   };
 
   const renderTable = (data: any[], title: string) => (
@@ -124,7 +138,7 @@ export function StatementsView({ onBack }: StatementsViewProps) {
             {data.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={3} className="text-center py-12 text-muted-foreground">
-                  No consumption found for this range.
+                  No cloud records found for this range.
                 </TableCell>
               </TableRow>
             ) : data.map(m => (
@@ -136,7 +150,7 @@ export function StatementsView({ onBack }: StatementsViewProps) {
                   <TableCell className="font-medium py-5">
                     <div className="flex flex-col">
                       <span className="font-bold">{m.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">{m.txCount} entries recorded</span>
+                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">{m.txCount} entries synced</span>
                     </div>
                   </TableCell>
                   <TableCell className="text-right font-black text-accent text-base">₹{m.totalAmount.toFixed(2)}</TableCell>
@@ -150,22 +164,18 @@ export function StatementsView({ onBack }: StatementsViewProps) {
                       <div className="p-6 space-y-4">
                         <div className="space-y-2">
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70 mb-3">Product Breakdown</h4>
-                          {Object.entries(m.productSummary).length > 0 ? (
-                            Object.entries(m.productSummary).map(([type, stats]: any) => (
-                              <div key={type} className="flex justify-between items-center py-2 border-b border-primary/5 last:border-none">
-                                <div className="flex items-center space-x-2">
-                                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                                  <span className="font-bold text-sm">{type}</span>
-                                </div>
-                                <div className="text-right">
-                                  <span className="text-xs font-medium text-muted-foreground mr-3">{stats.qty.toFixed(2)} {type === 'Milk' ? 'L' : 'Kg'}</span>
-                                  <span className="font-black text-sm text-accent">₹{stats.amount.toFixed(2)}</span>
-                                </div>
+                          {Object.entries(m.productSummary).map(([type, stats]: any) => (
+                            <div key={type} className="flex justify-between items-center py-2 border-b border-primary/5 last:border-none">
+                              <div className="flex items-center space-x-2">
+                                <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                <span className="font-bold text-sm">{type}</span>
                               </div>
-                            ))
-                          ) : (
-                            <p className="text-xs text-muted-foreground italic">No consumption recorded.</p>
-                          )}
+                              <div className="text-right">
+                                <span className="text-xs font-medium text-muted-foreground mr-3">{stats.qty.toFixed(2)} {type === 'Milk' ? 'L' : 'Kg'}</span>
+                                <span className="font-black text-sm text-accent">₹{stats.amount.toFixed(2)}</span>
+                              </div>
+                            </div>
+                          ))}
                           <div className="flex justify-between items-center pt-4 mt-2 border-t-2 border-primary/10 font-black text-primary text-base">
                             <span>Total Payable</span>
                             <span>₹{m.totalAmount.toFixed(2)}</span>
@@ -272,9 +282,6 @@ export function StatementsView({ onBack }: StatementsViewProps) {
                 />
               </PopoverContent>
             </Popover>
-            <p className="text-[10px] text-muted-foreground mt-3 px-2 font-medium">
-              * Range restricted to the past 365 days from today.
-            </p>
           </div>
           {renderTable(customData, "Custom Analysis")}
         </TabsContent>

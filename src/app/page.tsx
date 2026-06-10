@@ -11,23 +11,42 @@ import { MemberManagement } from '@/components/MemberManagement';
 import { StatementsView } from '@/components/StatementsView';
 import { ImportView } from '@/components/ImportDataView';
 import { AccountManagement } from '@/components/AccountManagement';
+import { AuthView } from '@/components/AuthView';
 import { Toaster } from '@/components/ui/toaster';
 import { ProductType } from '@/lib/storage';
+import { useUser } from '@/firebase';
 
 export default function Home() {
+  const { user, loading } = useUser();
   const [showSplash, setShowSplash] = useState(true);
   const [currentView, setCurrentView] = useState('home');
   const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
 
-  const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    setMounted(true);
+    // Attempt to load last active profile from local storage as a hint
+    const saved = localStorage.getItem('milkmitra_active_profile_id');
+    if (saved) setActiveProfileId(saved);
   }, []);
 
-  if (!mounted) return null;
+  const handleSetProfile = (id: string) => {
+    setActiveProfileId(id);
+    localStorage.setItem('milkmitra_active_profile_id', id);
+  };
 
   if (showSplash) {
     return <Splash onComplete={() => setShowSplash(false)} />;
+  }
+
+  if (loading) return null;
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <AuthView />
+        <Toaster />
+      </div>
+    );
   }
 
   const navigateTo = (view: string, product?: ProductType) => {
@@ -38,21 +57,25 @@ export default function Home() {
   const renderContent = () => {
     const onBack = () => setCurrentView('home');
     
+    if (!activeProfileId && currentView !== 'accounts') {
+      return <AccountManagement onBack={onBack} onSelectProfile={handleSetProfile} />;
+    }
+
     switch (currentView) {
       case 'home':
-        return <Dashboard onNavigate={navigateTo} />;
+        return <Dashboard onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
       case 'consumption':
-        return <ConsumptionView onBack={onBack} productType={selectedProduct} />;
+        return <ConsumptionView onBack={onBack} productType={selectedProduct} activeProfileId={activeProfileId!} />;
       case 'members':
-        return <MemberManagement onBack={onBack} />;
+        return <MemberManagement onBack={onBack} activeProfileId={activeProfileId!} />;
       case 'statements':
-        return <StatementsView onBack={onBack} />;
+        return <StatementsView onBack={onBack} activeProfileId={activeProfileId!} />;
       case 'import':
-        return <ImportView onBack={onBack} />;
+        return <ImportView onBack={onBack} activeProfileId={activeProfileId!} />;
       case 'accounts':
-        return <AccountManagement onBack={onBack} />;
+        return <AccountManagement onBack={onBack} onSelectProfile={handleSetProfile} />;
       default:
-        return <Dashboard onNavigate={navigateTo} />;
+        return <Dashboard onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
     }
   };
 

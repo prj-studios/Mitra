@@ -1,9 +1,10 @@
+
 "use client"
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth, startOfMonth } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Calendar as CalendarIcon, Lock } from 'lucide-react';
-import { storage, Member, Transaction, ProductType } from '@/lib/storage';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock } from 'lucide-react';
+import { cloudStorage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,32 +17,52 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from '@/hooks/use-toast';
+import { useFirestore, useUser, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, doc } from 'firebase/firestore';
 
 interface ConsumptionViewProps {
   onBack?: () => void;
   productType: ProductType;
+  activeProfileId: string;
 }
 
-export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
+export function ConsumptionView({ onBack, productType, activeProfileId }: ConsumptionViewProps) {
+  const db = useFirestore();
+  const { user } = useUser();
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [members, setMembers] = useState<Member[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Transaction>>({});
 
-  const prices = storage.getPrices();
+  const membersQuery = useMemoFirebase(() => {
+    if (!db || !user || !activeProfileId) return null;
+    return query(
+      collection(db, 'users', user.uid, 'profiles', activeProfileId, 'members'),
+      orderBy('displayOrder', 'asc')
+    );
+  }, [db, user, activeProfileId]);
 
-  useEffect(() => {
-    setMembers(storage.getMembers().sort((a, b) => a.displayOrder - b.displayOrder));
-    setTransactions(storage.getTransactions());
-  }, [productType]);
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!db || !user || !activeProfileId) return null;
+    return query(collection(db, 'users', user.uid, 'profiles', activeProfileId, 'transactions'));
+  }, [db, user, activeProfileId]);
+
+  const pricesRef = useMemoFirebase(() => {
+    if (!db || !user || !activeProfileId) return null;
+    return doc(db, 'users', user.uid, 'profiles', activeProfileId, 'config', 'prices');
+  }, [db, user, activeProfileId]);
+
+  const { data: members } = useCollection(membersQuery);
+  const { data: transactions } = useCollection(transactionsQuery);
+  const { data: cloudPrices } = useDoc(pricesRef);
+
+  const prices: Prices = cloudPrices || { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
 
   const weekStart = startOfWeek(selectedDate);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   const getTx = (memberId: string) => {
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
-    return transactions.find(t => t.memberId === memberId && t.date === dateStr && t.productType === productType);
+    return transactions?.find(t => t.memberId === memberId && t.date === dateStr && t.productType === productType);
   };
 
   const isEditable = (date: Date) => {
@@ -51,13 +72,13 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
 
   const handleEdit = (memberId: string) => {
     if (!isEditable(selectedDate)) {
-      toast({ variant: "destructive", title: "Locked", description: "You can only edit data from the past 3 days." });
+      toast({ variant: "destructive", title: "Locked", description: "Cloud entries older than 3 days are locked." });
       return;
     }
     const tx = getTx(memberId);
     setEditingMemberId(memberId);
     setEditForm(tx || {
-      id: Math.random().toString(36).substr(2, 9),
+      id: `${memberId}-${format(selectedDate, 'yyyyMMdd')}-${productType}`,
       memberId,
       date: format(selectedDate, 'yyyy-MM-dd'),
       productType: productType,
@@ -69,31 +90,20 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
   };
 
   const saveEdit = () => {
-    if (!editingMemberId) return;
+    if (!db || !user || !editingMemberId) return;
     const qty = (editForm.quantityMain || 0) + (editForm.quantitySub || 0) / 1000;
     const totalAmount = qty * (editForm.rate || 0);
     const updatedTx = { ...editForm, totalAmount } as Transaction;
     
-    storage.upsertTransaction(updatedTx);
-    setTransactions(storage.getTransactions());
+    cloudStorage.upsertTransaction(db, user.uid, activeProfileId, updatedTx);
     setEditingMemberId(null);
-    toast({ title: "Entry Updated", description: `${productType} ledger updated.` });
+    toast({ title: "Entry Synced", description: "Record updated in cloud." });
   };
 
   const unitMain = productType === 'Milk' ? 'L' : 'Kg';
   const unitSub = productType === 'Milk' ? 'ml' : 'g';
-  const labelMain = productType === 'Milk' ? 'Liters' : 'Kilos';
-  const labelSub = productType === 'Milk' ? 'Milliliters' : 'Grams';
-
-  const months = [
-    "January", "February", "March", "April", "May", "June", 
-    "July", "August", "September", "October", "November", "December"
-  ];
-
-  const changeMonth = (monthIndex: string) => {
-    const newDate = setMonth(startOfMonth(selectedDate), parseInt(monthIndex));
-    setSelectedDate(newDate);
-  };
+  
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   return (
     <div className="flex flex-col space-y-6">
@@ -105,50 +115,43 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             )}
-            <div className="flex items-center">
-              <Select 
-                value={selectedDate.getMonth().toString()} 
-                onValueChange={changeMonth}
-              >
-                <SelectTrigger className="bg-white/10 hover:bg-white/20 border-none text-lg font-headline font-bold h-9 px-3 rounded-xl focus:ring-0 text-white transition-colors">
-                  <SelectValue>{format(selectedDate, 'MMMM yyyy')}</SelectValue>
-                </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  {months.map((m, i) => (
-                    <SelectItem key={m} value={i.toString()} className="font-medium">{m}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <Select 
+              value={selectedDate.getMonth().toString()} 
+              onValueChange={(v) => setSelectedDate(setMonth(selectedDate, parseInt(v)))}
+            >
+              <SelectTrigger className="bg-white/10 border-none text-white h-9 focus:ring-0">
+                <SelectValue>{format(selectedDate, 'MMMM yyyy')}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {months.map((m, i) => (
+                  <SelectItem key={m} value={i.toString()}>{m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex space-x-1">
-            <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-8 w-8" onClick={() => setSelectedDate(subDays(selectedDate, 1))}>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-white" onClick={() => setSelectedDate(subDays(selectedDate, 1))}>
               <ChevronLeft className="w-5 h-5" />
             </Button>
-            <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-8 w-8" onClick={() => setSelectedDate(addDays(selectedDate, 1))}>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-white" onClick={() => setSelectedDate(addDays(selectedDate, 1))}>
               <ChevronRight className="w-5 h-5" />
             </Button>
           </div>
         </div>
         
-        <div className="flex justify-between overflow-x-auto pb-2 px-2 scrollbar-hide space-x-2">
+        <div className="flex justify-between overflow-x-auto pb-2 px-2 space-x-2 scrollbar-hide">
           {days.map((day) => {
-            const isToday = isSameDay(day, new Date());
             const isSelected = isSameDay(day, selectedDate);
             return (
               <button
                 key={day.toISOString()}
                 onClick={() => setSelectedDate(day)}
                 className={`flex flex-col items-center flex-1 min-w-[44px] p-2 rounded-2xl transition-all ${
-                  isSelected ? 'bg-white text-primary shadow-md' : isToday ? 'bg-accent/30 text-white' : 'text-white/70 hover:bg-white/5'
+                  isSelected ? 'bg-white text-primary shadow-md' : 'text-white/70 hover:bg-white/5'
                 }`}
               >
-                <span className="text-[10px] font-bold uppercase tracking-wider">{format(day, 'EEE')}</span>
-                <span className={`mt-1 text-sm font-bold flex items-center justify-center h-7 w-7 rounded-full ${
-                   isSelected ? 'bg-primary text-white' : ''
-                }`}>
-                  {format(day, 'd')}
-                </span>
+                <span className="text-[10px] font-bold uppercase">{format(day, 'EEE')}</span>
+                <span className="mt-1 text-sm font-bold">{format(day, 'd')}</span>
               </button>
             );
           })}
@@ -157,43 +160,37 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
 
       <div className="px-4 pb-20">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-headline font-semibold text-foreground">Member List</h3>
+          <h3 className="text-lg font-headline font-semibold text-foreground">Cloud Ledger</h3>
           {!isEditable(selectedDate) ? (
-            <Badge variant="destructive" className="flex items-center py-1 px-3 rounded-full">
-              <Lock className="w-3 h-3 mr-1.5" /> Entry Locked
+            <Badge variant="destructive" className="rounded-full">
+              <Lock className="w-3 h-3 mr-1" /> Locked
             </Badge>
           ) : (
-            <Badge variant="outline" className="border-primary/20 text-primary py-1 px-3 rounded-full bg-primary/5">
-              Editing: {productType}
-            </Badge>
+            <Badge variant="outline" className="border-primary/20 text-primary">Live: {productType}</Badge>
           )}
         </div>
 
         <div className="space-y-3">
-          {members.map((member) => {
+          {members?.map((member) => {
             const tx = getTx(member.id);
             const isEditing = editingMemberId === member.id;
-            const canEditDate = isEditable(selectedDate);
-
             return (
-              <Card key={member.id} className={`overflow-hidden border-primary/5 shadow-sm transition-opacity ${!canEditDate ? 'opacity-80' : ''}`}>
+              <Card key={member.id} className="border-primary/5 shadow-sm">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
-                    <div onClick={() => !isEditing && canEditDate && handleEdit(member.id)} className={`flex-1 ${canEditDate ? 'cursor-pointer' : ''}`}>
-                      <h4 className="font-headline font-bold text-base">{member.name}</h4>
+                    <div className="flex-1" onClick={() => !isEditing && isEditable(selectedDate) && handleEdit(member.id)}>
+                      <h4 className="font-headline font-bold">{member.name}</h4>
                       {!isEditing && (
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {tx ? `${tx.quantityMain}${unitMain} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No records for this date'}
+                        <p className="text-xs text-muted-foreground">
+                          {tx ? `${tx.quantityMain}${unitMain} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No cloud records'}
                         </p>
                       )}
                     </div>
                     {!isEditing && (
                       <div className="flex items-center space-x-3">
-                        <div className="text-right">
-                          <p className="text-sm font-bold text-accent">₹{tx?.totalAmount.toFixed(2) || '0.00'}</p>
-                        </div>
-                        {canEditDate && (
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10 rounded-full" onClick={() => handleEdit(member.id)}>
+                        <p className="text-sm font-bold text-accent">₹{tx?.totalAmount.toFixed(2) || '0.00'}</p>
+                        {isEditable(selectedDate) && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleEdit(member.id)}>
                             <Edit2 className="w-4 h-4" />
                           </Button>
                         )}
@@ -202,38 +199,18 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
                   </div>
 
                   {isEditing && (
-                    <div className="mt-4 grid grid-cols-2 gap-3 pt-4 border-t border-dashed border-primary/10">
+                    <div className="mt-4 grid grid-cols-2 gap-3 pt-4 border-t border-dashed">
                       <div className="space-y-1">
-                        <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">{labelMain}</label>
-                        <Input 
-                          type="number" 
-                          value={editForm.quantityMain} 
-                          onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value)})}
-                          className="h-9 rounded-xl focus:ring-primary/20"
-                          autoFocus
-                        />
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitMain}</label>
+                        <Input type="number" value={editForm.quantityMain} onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value)})} className="h-9" />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">{labelSub}</label>
-                        <Input 
-                          type="number" 
-                          value={editForm.quantitySub} 
-                          onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value)})}
-                          className="h-9 rounded-xl focus:ring-primary/20"
-                        />
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitSub}</label>
+                        <Input type="number" value={editForm.quantitySub} onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value)})} className="h-9" />
                       </div>
-                      <div className="space-y-1">
-                        <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Rate (₹)</label>
-                        <Input 
-                          type="number" 
-                          value={editForm.rate} 
-                          onChange={e => setEditForm({...editForm, rate: parseFloat(e.target.value)})}
-                          className="h-9 rounded-xl focus:ring-primary/20"
-                        />
-                      </div>
-                      <div className="flex items-end">
-                        <Button className="w-full h-9 bg-accent hover:bg-accent/90 rounded-xl font-bold shadow-sm" onClick={saveEdit}>
-                          <Check className="w-4 h-4 mr-2" /> Save
+                      <div className="flex items-end col-span-2">
+                        <Button className="w-full h-9 bg-accent font-bold" onClick={saveEdit}>
+                          <Check className="w-4 h-4 mr-2" /> Sync to Cloud
                         </Button>
                       </div>
                     </div>

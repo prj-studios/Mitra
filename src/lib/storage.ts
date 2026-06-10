@@ -1,4 +1,8 @@
 
+import { Firestore, doc, setDoc, collection, addDoc, updateDoc, deleteDoc, getDoc, getDocs, query, orderBy, where, serverTimestamp } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
+
 export interface Member {
   id: string;
   name: string;
@@ -12,8 +16,8 @@ export interface Transaction {
   memberId: string;
   productType: ProductType;
   date: string; // YYYY-MM-DD
-  quantityMain: number; // Liters or KG
-  quantitySub: number; // ML or Grams
+  quantityMain: number;
+  quantitySub: number;
   rate: number;
   totalAmount: number;
 }
@@ -30,79 +34,81 @@ export interface Prices {
   Dahi: number;
 }
 
-const STORAGE_KEYS = {
-  PROFILES: 'milkmitra_profiles',
-  ACTIVE_PROFILE_ID: 'milkmitra_active_profile_id',
-};
-
-export const storage = {
-  getProfiles: (): Profile[] => {
-    if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem(STORAGE_KEYS.PROFILES);
-    return data ? JSON.parse(data) : [{ id: 'default', name: 'Primary Account' }];
+// Helper functions for cloud mutations with proper error handling
+export const cloudStorage = {
+  async addProfile(db: Firestore, userId: string, name: string) {
+    const profilesRef = collection(db, 'users', userId, 'profiles');
+    addDoc(profilesRef, { name, createdAt: serverTimestamp() })
+      .catch(async (e) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: profilesRef.path,
+          operation: 'create',
+          requestResourceData: { name }
+        }));
+      });
   },
 
-  saveProfiles: (profiles: Profile[]) => {
-    localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(profiles));
+  async deleteProfile(db: Firestore, userId: string, profileId: string) {
+    const docRef = doc(db, 'users', userId, 'profiles', profileId);
+    deleteDoc(docRef).catch(async (e) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete'
+      }));
+    });
   },
 
-  getActiveProfileId: (): string => {
-    if (typeof window === 'undefined') return 'default';
-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) || 'default';
+  async addMember(db: Firestore, userId: string, profileId: string, member: Omit<Member, 'id'>) {
+    const ref = collection(db, 'users', userId, 'profiles', profileId, 'members');
+    addDoc(ref, member).catch(async (e) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: ref.path,
+        operation: 'create',
+        requestResourceData: member
+      }));
+    });
   },
 
-  setActiveProfileId: (id: string) => {
-    localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, id);
+  async updateMember(db: Firestore, userId: string, profileId: string, memberId: string, name: string) {
+    const ref = doc(db, 'users', userId, 'profiles', profileId, 'members', memberId);
+    updateDoc(ref, { name }).catch(async (e) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: ref.path,
+        operation: 'update',
+        requestResourceData: { name }
+      }));
+    });
   },
 
-  getMembers: (): Member[] => {
-    if (typeof window === 'undefined') return [];
-    const profileId = storage.getActiveProfileId();
-    const data = localStorage.getItem(`${profileId}_members`);
-    return data ? JSON.parse(data) : [];
+  async deleteMember(db: Firestore, userId: string, profileId: string, memberId: string) {
+    const ref = doc(db, 'users', userId, 'profiles', profileId, 'members', memberId);
+    deleteDoc(ref).catch(async (e) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: ref.path,
+        operation: 'delete'
+      }));
+    });
   },
 
-  saveMembers: (members: Member[]) => {
-    const profileId = storage.getActiveProfileId();
-    localStorage.setItem(`${profileId}_members`, JSON.stringify(members));
+  async upsertTransaction(db: Firestore, userId: string, profileId: string, tx: Transaction) {
+    const ref = doc(db, 'users', userId, 'profiles', profileId, 'transactions', tx.id);
+    setDoc(ref, tx, { merge: true }).catch(async (e) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: ref.path,
+        operation: 'write',
+        requestResourceData: tx
+      }));
+    });
   },
 
-  getTransactions: (): Transaction[] => {
-    if (typeof window === 'undefined') return [];
-    const profileId = storage.getActiveProfileId();
-    const data = localStorage.getItem(`${profileId}_transactions`);
-    return data ? JSON.parse(data) : [];
-  },
-
-  saveTransactions: (transactions: Transaction[]) => {
-    const profileId = storage.getActiveProfileId();
-    localStorage.setItem(`${profileId}_transactions`, JSON.stringify(transactions));
-  },
-
-  upsertTransaction: (newTx: Transaction) => {
-    const txs = storage.getTransactions();
-    const index = txs.findIndex(t => 
-      t.memberId === newTx.memberId && 
-      t.date === newTx.date && 
-      t.productType === newTx.productType
-    );
-    if (index > -1) {
-      txs[index] = newTx;
-    } else {
-      txs.push(newTx);
-    }
-    storage.saveTransactions(txs);
-  },
-
-  getPrices: (): Prices => {
-    if (typeof window === 'undefined') return { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
-    const profileId = storage.getActiveProfileId();
-    const data = localStorage.getItem(`${profileId}_prices`);
-    return data ? JSON.parse(data) : { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
-  },
-
-  savePrices: (prices: Prices) => {
-    const profileId = storage.getActiveProfileId();
-    localStorage.setItem(`${profileId}_prices`, JSON.stringify(prices));
+  async savePrices(db: Firestore, userId: string, profileId: string, prices: Prices) {
+    const ref = doc(db, 'users', userId, 'profiles', profileId, 'config', 'prices');
+    setDoc(ref, prices).catch(async (e) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: ref.path,
+        operation: 'write',
+        requestResourceData: prices
+      }));
+    });
   }
 };
