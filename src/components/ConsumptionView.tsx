@@ -2,13 +2,20 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { format, addDays, startOfWeek, isSameDay, subDays } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft } from 'lucide-react';
+import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Calendar as CalendarIcon, Lock } from 'lucide-react';
 import { storage, Member, Transaction, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from '@/hooks/use-toast';
 
 interface ConsumptionViewProps {
@@ -23,6 +30,8 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Transaction>>({});
 
+  const prices = storage.getPrices();
+
   useEffect(() => {
     setMembers(storage.getMembers().sort((a, b) => a.displayOrder - b.displayOrder));
     setTransactions(storage.getTransactions());
@@ -36,7 +45,16 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
     return transactions.find(t => t.memberId === memberId && t.date === dateStr && t.productType === productType);
   };
 
+  const isEditable = (date: Date) => {
+    const diff = differenceInDays(startOfDay(new Date()), startOfDay(date));
+    return diff >= 0 && diff <= 3;
+  };
+
   const handleEdit = (memberId: string) => {
+    if (!isEditable(selectedDate)) {
+      toast({ variant: "destructive", title: "Locked", description: "You can only edit data from the past 3 days." });
+      return;
+    }
     const tx = getTx(memberId);
     setEditingMemberId(memberId);
     setEditForm(tx || {
@@ -46,7 +64,7 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
       productType: productType,
       quantityMain: 0,
       quantitySub: 0,
-      rate: productType === 'Milk' ? 60 : 400,
+      rate: prices[productType],
       totalAmount: 0
     });
   };
@@ -68,6 +86,8 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
   const labelMain = productType === 'Milk' ? 'Liters' : 'Kilos';
   const labelSub = productType === 'Milk' ? 'Milliliters' : 'Grams';
 
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
   return (
     <div className="flex flex-col space-y-6">
       <div className="bg-primary text-white p-4 rounded-b-3xl shadow-lg">
@@ -78,9 +98,22 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             )}
-            <h2 className="text-xl font-headline font-bold">
-              {productType} - {format(selectedDate, 'MMM d')}
-            </h2>
+            <div className="flex items-center">
+              <Select 
+                value={selectedDate.getMonth().toString()} 
+                onValueChange={(val) => setSelectedDate(setMonth(selectedDate, parseInt(val)))}
+              >
+                <SelectTrigger className="bg-transparent border-none text-xl font-headline font-bold p-0 h-auto focus:ring-0 text-white">
+                  <SelectValue>{format(selectedDate, 'MMM')}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {months.map((m, i) => (
+                    <SelectItem key={m} value={i.toString()}>{m}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <span className="text-xl font-headline font-bold ml-2">{format(selectedDate, 'd')}</span>
+            </div>
           </div>
           <div className="flex space-x-1">
             <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => setSelectedDate(subDays(selectedDate, 1))}>
@@ -116,22 +149,29 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
         </div>
       </div>
 
-      <div className="px-4">
+      <div className="px-4 pb-20">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-headline font-semibold text-foreground">Member List</h3>
-          <Badge variant="outline" className="border-primary/20 text-primary">{productType} Active</Badge>
+          {!isEditable(selectedDate) ? (
+            <Badge variant="destructive" className="flex items-center">
+              <Lock className="w-3 h-3 mr-1" /> Locked
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="border-primary/20 text-primary">{productType} Active</Badge>
+          )}
         </div>
 
         <div className="space-y-3">
           {members.map((member) => {
             const tx = getTx(member.id);
             const isEditing = editingMemberId === member.id;
+            const canEditDate = isEditable(selectedDate);
 
             return (
-              <Card key={member.id} className="overflow-hidden border-primary/5 shadow-sm">
+              <Card key={member.id} className={`overflow-hidden border-primary/5 shadow-sm ${!canEditDate ? 'opacity-80' : ''}`}>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
-                    <div>
+                    <div onClick={() => !isEditing && canEditDate && handleEdit(member.id)} className="cursor-pointer flex-1">
                       <h4 className="font-headline font-bold text-base">{member.name}</h4>
                       {!isEditing && (
                         <p className="text-xs text-muted-foreground">
@@ -144,9 +184,11 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
                         <div className="text-right">
                           <p className="text-sm font-bold text-accent">₹{tx?.totalAmount.toFixed(2) || '0.00'}</p>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleEdit(member.id)}>
-                          <Edit2 className="w-4 h-4" />
-                        </Button>
+                        {canEditDate && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleEdit(member.id)}>
+                            <Edit2 className="w-4 h-4" />
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -160,6 +202,7 @@ export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
                           value={editForm.quantityMain} 
                           onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value)})}
                           className="h-8"
+                          autoFocus
                         />
                       </div>
                       <div className="space-y-1">

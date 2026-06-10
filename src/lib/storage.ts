@@ -23,10 +23,16 @@ export interface Profile {
   name: string;
 }
 
+export interface Prices {
+  Milk: number;
+  Paneer: number;
+  Ghee: number;
+  Dahi: number;
+}
+
 const STORAGE_KEYS = {
   PROFILES: 'milkmitra_profiles',
   ACTIVE_PROFILE_ID: 'milkmitra_active_profile_id',
-  // Actual data keys will be prefixed with profile ID: <profileId>_members
 };
 
 export const storage = {
@@ -86,5 +92,17 @@ export const storage = {
       txs.push(newTx);
     }
     storage.saveTransactions(txs);
+  },
+
+  getPrices: (): Prices => {
+    if (typeof window === 'undefined') return { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+    const profileId = storage.getActiveProfileId();
+    const data = localStorage.getItem(`${profileId}_prices`);
+    return data ? JSON.parse(data) : { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+  },
+
+  savePrices: (prices: Prices) => {
+    const profileId = storage.getActiveProfileId();
+    localStorage.setItem(`${profileId}_prices`, JSON.stringify(prices));
   }
 };
