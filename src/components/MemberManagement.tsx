@@ -19,8 +19,10 @@ export function MemberManagement({ onBack }: MemberManagementProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
 
+  // Initial load
   useEffect(() => {
-    setMembers(storage.getMembers().sort((a, b) => a.displayOrder - b.displayOrder));
+    const loadedMembers = storage.getMembers().sort((a, b) => a.displayOrder - b.displayOrder);
+    setMembers(loadedMembers);
   }, []);
 
   const addMember = () => {
@@ -53,24 +55,33 @@ export function MemberManagement({ onBack }: MemberManagementProps) {
 
   const deleteMember = (id: string) => {
     const updated = members.filter(m => m.id !== id);
-    storage.saveMembers(updated);
-    setMembers(updated);
+    // Re-assign displayOrder to prevent gaps
+    const reordered = updated.map((m, i) => ({ ...m, displayOrder: i }));
+    storage.saveMembers(reordered);
+    setMembers(reordered);
     toast({ variant: "destructive", title: "Removed", description: "Member has been deleted." });
   };
 
   const moveMember = (index: number, direction: 'up' | 'down') => {
-    const newIndex = direction === 'up' ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= members.length) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
     
-    const updated = [...members];
-    const temp = updated[index];
-    updated[index] = updated[newIndex];
-    updated[newIndex] = temp;
+    // Bounds check
+    if (targetIndex < 0 || targetIndex >= members.length) return;
     
-    // Re-assign displayOrder
-    const final = updated.map((m, i) => ({ ...m, displayOrder: i }));
-    storage.saveMembers(final);
-    setMembers(final);
+    const updatedMembers = [...members];
+    // Swap positions
+    const temp = updatedMembers[index];
+    updatedMembers[index] = updatedMembers[targetIndex];
+    updatedMembers[targetIndex] = temp;
+    
+    // Re-assign displayOrder values based on new array indices
+    const finalized = updatedMembers.map((m, i) => ({
+      ...m,
+      displayOrder: i
+    }));
+    
+    storage.saveMembers(finalized);
+    setMembers(finalized);
   };
 
   return (
@@ -98,43 +109,45 @@ export function MemberManagement({ onBack }: MemberManagementProps) {
 
       <div className="space-y-3">
         {members.map((m, i) => (
-          <Card key={m.id} className="border-none shadow-sm overflow-hidden bg-white hover:shadow-md transition-shadow">
+          <Card key={m.id} className="border-none shadow-sm overflow-hidden bg-white hover:shadow-md transition-all duration-300">
             <CardContent className="p-4 flex items-center justify-between">
               <div className="flex items-center space-x-4">
-                {/* Modern Sequence Control (Sliding/Chevron Style) */}
-                <div className="flex flex-col bg-primary/5 rounded-lg border border-primary/10 overflow-hidden">
+                {/* Modern Rocker-Style Sliding Sequence Control */}
+                <div className="flex flex-col bg-primary/5 rounded-xl border border-primary/10 overflow-hidden shadow-inner">
                   <button
                     onClick={() => moveMember(i, 'up')}
                     disabled={i === 0}
-                    className="p-1.5 hover:bg-primary/10 disabled:opacity-20 transition-colors"
+                    className="p-2 hover:bg-primary/10 disabled:opacity-20 active:bg-primary/20 transition-all"
+                    title="Move Up"
                   >
-                    <ChevronUp className="w-4 h-4 text-primary" />
+                    <ChevronUp className="w-5 h-5 text-primary" />
                   </button>
-                  <div className="h-px bg-primary/10 w-full" />
+                  <div className="h-[1px] bg-primary/10 w-full" />
                   <button
                     onClick={() => moveMember(i, 'down')}
                     disabled={i === members.length - 1}
-                    className="p-1.5 hover:bg-primary/10 disabled:opacity-20 transition-colors"
+                    className="p-2 hover:bg-primary/10 disabled:opacity-20 active:bg-primary/20 transition-all"
+                    title="Move Down"
                   >
-                    <ChevronDown className="w-4 h-4 text-primary" />
+                    <ChevronDown className="w-5 h-5 text-primary" />
                   </button>
                 </div>
 
-                <div className="flex items-center space-x-3">
-                  <GripVertical className="w-4 h-4 text-muted-foreground/30" />
+                <div className="flex items-center space-x-2">
+                  <GripVertical className="w-4 h-4 text-muted-foreground/20" />
                   {editingId === m.id ? (
                     <Input 
                       value={editName} 
                       onChange={e => setEditName(e.target.value)}
-                      className="h-9 py-0 min-w-[150px] border-primary/20"
+                      className="h-9 py-0 min-w-[140px] border-primary/20 focus:border-primary"
                       autoFocus
                     />
                   ) : (
                     <div className="flex items-center space-x-3">
-                      <div className="bg-primary/10 p-2 rounded-full">
+                      <div className="bg-primary/10 p-2 rounded-full hidden sm:block">
                         <User className="w-4 h-4 text-primary" />
                       </div>
-                      <span className="font-bold text-foreground">{m.name}</span>
+                      <span className="font-bold text-foreground text-sm truncate max-w-[120px]">{m.name}</span>
                     </div>
                   )}
                 </div>
