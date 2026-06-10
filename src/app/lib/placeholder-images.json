@@ -1,0 +1,11 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "app-logo",
+      "description": "A fresh glass of milk",
+      "imageUrl": "https://picsum.photos/seed/milk/400/400",
+      "imageHint": "milk glass"
+    }
+  ]
+}
