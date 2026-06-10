@@ -1,6 +1,7 @@
+
 "use client"
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
 import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock } from 'lucide-react';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';

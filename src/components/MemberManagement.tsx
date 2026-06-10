@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -75,7 +76,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
             <ArrowLeft className="w-6 h-6" />
           </Button>
         )}
-        <h2 className="text-2xl font-headline font-bold">Local Members</h2>
+        <h2 className="text-2xl font-headline font-bold">Member List</h2>
       </div>
 
       <div className="flex space-x-2 bg-white p-2 rounded-2xl shadow-sm border border-primary/5">
@@ -94,7 +95,6 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
         {members.map((m, idx) => (
           <Card key={m.id} className="border-none shadow-sm bg-white overflow-hidden">
             <CardContent className="p-0 flex items-stretch">
-              {/* Modern Sliding Sequence Controller */}
               <div className="w-12 bg-primary/5 flex flex-col items-center justify-center border-r border-primary/10">
                 <button 
                   onClick={() => moveMember(m.id, 'up')}

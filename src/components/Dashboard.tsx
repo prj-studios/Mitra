@@ -1,7 +1,8 @@
+
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2 } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2, Download } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
@@ -124,6 +125,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
           <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('members')}><UserPlus className="w-5 h-5 mr-3 text-primary" /> Manage Members</Button>
           <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('statements')}><Package className="w-5 h-5 mr-3 text-primary" /> Reports & Analytics</Button>
           <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('accounts')}><UserCircle className="w-5 h-5 mr-3 text-primary" /> Switch Business Account</Button>
+          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('import')}><Download className="w-5 h-5 mr-3 text-primary" /> Import Ledger Data</Button>
         </div>
       </section>
 
