@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowDownUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft } from 'lucide-react';
 import { storage, Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,7 +11,11 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 
-export function ConsumptionView() {
+interface ConsumptionViewProps {
+  onBack?: () => void;
+}
+
+export function ConsumptionView({ onBack }: ConsumptionViewProps) {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [members, setMembers] = useState<Member[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -62,9 +66,16 @@ export function ConsumptionView() {
       {/* Date Strip Header */}
       <div className="bg-primary text-white p-4 rounded-b-3xl shadow-lg">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-headline font-bold">
-            {format(selectedDate, 'MMMM yyyy')}
-          </h2>
+          <div className="flex items-center space-x-2">
+            {onBack && (
+              <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={onBack}>
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            )}
+            <h2 className="text-xl font-headline font-bold">
+              {format(selectedDate, 'MMMM yyyy')}
+            </h2>
+          </div>
           <div className="flex space-x-1">
             <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => setSelectedDate(subDays(selectedDate, 1))}>
               <ChevronLeft className="w-5 h-5" />

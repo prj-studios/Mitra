@@ -3,16 +3,20 @@
 
 import React, { useState, useEffect } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, parseISO } from 'date-fns';
-import { FileText, Calendar, Filter, Share2, Sparkles } from 'lucide-react';
+import { FileText, Calendar, Filter, Share2, Sparkles, ArrowLeft } from 'lucide-react';
 import { storage, Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { memberAccountSummary } from '@/ai/flows/member-account-summary';
 import { toast } from '@/hooks/use-toast';
 
-export function StatementsView() {
+interface StatementsViewProps {
+  onBack?: () => void;
+}
+
+export function StatementsView({ onBack }: StatementsViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [aiSummaries, setAiSummaries] = useState<Record<string, string>>({});
@@ -127,9 +131,16 @@ export function StatementsView() {
 
   return (
     <div className="px-4 py-6">
-      <h2 className="text-2xl font-headline font-bold text-foreground mb-6 flex items-center">
-        <FileText className="w-6 h-6 mr-3 text-primary" /> Reports & Statements
-      </h2>
+      <div className="flex items-center space-x-2 mb-6">
+        {onBack && (
+          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5" onClick={onBack}>
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+        )}
+        <h2 className="text-2xl font-headline font-bold text-foreground flex items-center">
+          <FileText className="w-6 h-6 mr-3 text-primary" /> Reports & Statements
+        </h2>
+      </div>
 
       <Tabs defaultValue="weekly" className="w-full">
         <TabsList className="grid grid-cols-3 w-full mb-8 rounded-xl bg-primary/10">

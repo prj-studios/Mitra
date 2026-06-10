@@ -28,17 +28,18 @@ export default function Home() {
   }
 
   const renderContent = () => {
+    const onBack = () => setCurrentView('home');
+    
     switch (currentView) {
       case 'home':
         return <Dashboard onNavigate={setCurrentView} />;
       case 'consumption':
-        return <ConsumptionView />;
+        return <ConsumptionView onBack={onBack} />;
       case 'members':
-        return <MemberManagement />;
+        return <MemberManagement onBack={onBack} />;
       case 'statements':
-        return <StatementsView />;
       case 'accounts':
-        return <StatementsView />;
+        return <StatementsView onBack={onBack} />;
       default:
         return <Dashboard onNavigate={setCurrentView} />;
     }

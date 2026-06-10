@@ -2,14 +2,18 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Plus, User, Edit2, Trash2, GripVertical, Check, X } from 'lucide-react';
+import { Plus, User, Edit2, Trash2, Check, X, ArrowLeft } from 'lucide-react';
 import { storage, Member } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
 
-export function MemberManagement() {
+interface MemberManagementProps {
+  onBack?: () => void;
+}
+
+export function MemberManagement({ onBack }: MemberManagementProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [newMemberName, setNewMemberName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -71,7 +75,12 @@ export function MemberManagement() {
 
   return (
     <div className="px-4 py-6 space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center space-x-2">
+        {onBack && (
+          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5" onClick={onBack}>
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+        )}
         <h2 className="text-xl font-headline font-bold text-foreground">Member List</h2>
       </div>
 
