@@ -73,18 +73,20 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   const saveEdit = () => {
     if (!editingMemberId) return;
     const qty = (Number(editForm.quantityMain) || 0) + (Number(editForm.quantitySub) || 0) / 1000;
-    const totalAmount = qty * (editForm.rate || 0);
-    const updatedTx = { ...editForm, totalAmount } as Transaction;
+    const rate = Number(editForm.rate) || 0;
+    const totalAmount = qty * rate;
+    const updatedTx = { ...editForm, rate, totalAmount } as Transaction;
     
     const newTxs = [...transactions.filter(t => t.id !== updatedTx.id), updatedTx];
     storage.saveTransactions(activeProfileId, newTxs);
     setTransactions(newTxs);
     setEditingMemberId(null);
-    toast({ title: "Saved", description: "Entry updated locally." });
+    toast({ title: "Saved", description: "Entry updated successfully." });
   };
 
-  const unitMain = productType === 'Milk' ? 'L' : 'Kg';
-  const unitSub = productType === 'Milk' ? 'ml' : 'g';
+  const unitMain = productType === 'Milk' || productType === 'Dahi' ? 'Liters' : 'Kg';
+  const unitSub = productType === 'Milk' || productType === 'Dahi' ? 'ml' : 'g';
+  const rateLabel = productType === 'Milk' || productType === 'Dahi' ? 'Rate / Liter' : 'Rate / Kg';
   
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -161,11 +163,11 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
               <Card key={member.id} className="border-primary/5 shadow-sm">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
-                    <div className="flex-1" onClick={() => !isEditing && isEditable(selectedDate) && handleEdit(member.id)}>
+                    <div className="flex-1 cursor-pointer" onClick={() => !isEditing && isEditable(selectedDate) && handleEdit(member.id)}>
                       <h4 className="font-headline font-bold">{member.name}</h4>
                       {!isEditing && (
                         <p className="text-xs text-muted-foreground">
-                          {tx ? `${tx.quantityMain}${unitMain} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No records today'}
+                          {tx ? `${tx.quantityMain}${unitMain === 'Liters' ? 'L' : 'Kg'} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No records today'}
                         </p>
                       )}
                     </div>
@@ -182,18 +184,37 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                   </div>
 
                   {isEditing && (
-                    <div className="mt-4 grid grid-cols-2 gap-3 pt-4 border-t border-dashed">
+                    <div className="mt-4 grid grid-cols-3 gap-2 pt-4 border-t border-dashed">
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitMain}</label>
-                        <Input type="number" value={editForm.quantityMain} onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value) || 0})} className="h-9" />
+                        <Input 
+                          type="number" 
+                          value={editForm.quantityMain} 
+                          onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value) || 0})} 
+                          className="h-9 focus:ring-primary" 
+                        />
                       </div>
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitSub}</label>
-                        <Input type="number" value={editForm.quantitySub} onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value) || 0})} className="h-9" />
+                        <Input 
+                          type="number" 
+                          value={editForm.quantitySub} 
+                          onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value) || 0})} 
+                          className="h-9 focus:ring-primary" 
+                        />
                       </div>
-                      <div className="flex items-end col-span-2">
-                        <Button className="w-full h-9 bg-accent font-bold" onClick={saveEdit}>
-                          <Check className="w-4 h-4 mr-2" /> Save Entry
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase">Rate (₹)</label>
+                        <Input 
+                          type="number" 
+                          value={editForm.rate} 
+                          onChange={e => setEditForm({...editForm, rate: parseFloat(e.target.value) || 0})} 
+                          className="h-9 focus:ring-primary" 
+                        />
+                      </div>
+                      <div className="flex items-end col-span-3 mt-2">
+                        <Button className="w-full h-9 bg-accent hover:bg-accent/90 font-bold" onClick={saveEdit}>
+                          <Check className="w-4 h-4 mr-2" /> Update Entry
                         </Button>
                       </div>
                     </div>
