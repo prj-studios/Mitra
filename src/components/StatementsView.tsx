@@ -1,8 +1,7 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, parseISO, startOfYear, differenceInDays } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, parseISO, startOfYear, differenceInDays, startOfDay } from 'date-fns';
 import { FileText, Calendar, Filter, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { storage, Member, Transaction, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
@@ -35,11 +34,15 @@ export function StatementsView({ onBack }: StatementsViewProps) {
   }, []);
 
   const getAggregatedData = (start: Date, end: Date) => {
+    const s = startOfDay(start);
+    const e = startOfDay(end);
+    
     return members.map(member => {
-      const memberTxs = transactions.filter(t => 
-        t.memberId === member.id && 
-        isWithinInterval(parseISO(t.date), { start, end })
-      );
+      const memberTxs = transactions.filter(t => {
+        const txDate = parseISO(t.date);
+        return t.memberId === member.id && 
+          (txDate >= s && txDate <= e);
+      });
       
       const productSummary = memberTxs.reduce((acc, t) => {
         if (!acc[t.productType]) acc[t.productType] = { qty: 0, amount: 0 };
@@ -105,71 +108,89 @@ export function StatementsView({ onBack }: StatementsViewProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between px-1">
         <h3 className="font-headline font-bold text-primary">{title}</h3>
-        <Button variant="outline" size="sm" className="h-8" onClick={handleExport}>
+        <Button variant="outline" size="sm" className="h-8 rounded-full border-primary/20 text-primary hover:bg-primary/5" onClick={handleExport}>
           <Share2 className="w-3 h-3 mr-2" /> Export
         </Button>
       </div>
-      <div className="bg-white rounded-2xl shadow-sm border border-primary/5 overflow-hidden">
+      <div className="bg-white rounded-3xl shadow-sm border border-primary/5 overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow className="bg-primary/5">
-              <TableHead className="font-bold">Member</TableHead>
-              <TableHead className="font-bold text-right">Amount</TableHead>
-              <TableHead className="w-10"></TableHead>
+            <TableRow className="bg-primary/5 border-none">
+              <TableHead className="font-bold py-4">Member</TableHead>
+              <TableHead className="font-bold text-right py-4">Amount</TableHead>
+              <TableHead className="w-10 py-4"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map(m => (
+            {data.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={3} className="text-center py-12 text-muted-foreground">
+                  No data found for this range.
+                </TableCell>
+              </TableRow>
+            ) : data.map(m => (
               <React.Fragment key={m.id}>
                 <TableRow 
-                  className="group cursor-pointer hover:bg-primary/5"
+                  className="group cursor-pointer hover:bg-primary/5 border-b border-primary/5"
                   onClick={() => setExpandedMember(expandedMember === m.id ? null : m.id)}
                 >
-                  <TableCell className="font-medium py-4">
+                  <TableCell className="font-medium py-5">
                     <div className="flex flex-col">
-                      <span>{m.name}</span>
-                      <span className="text-[10px] text-muted-foreground">{m.txCount} entries</span>
+                      <span className="font-bold">{m.name}</span>
+                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">{m.txCount} entries recorded</span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-right font-bold text-accent">₹{m.totalAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right font-black text-accent text-base">₹{m.totalAmount.toFixed(2)}</TableCell>
                   <TableCell>
-                    {expandedMember === m.id ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+                    {expandedMember === m.id ? <ChevronUp className="w-5 h-5 text-primary" /> : <ChevronDown className="w-5 h-5 text-muted-foreground/50" />}
                   </TableCell>
                 </TableRow>
                 {expandedMember === m.id && (
-                  <TableRow>
-                    <TableCell colSpan={3} className="bg-muted/30 p-4 animate-in slide-in-from-top-2">
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-1 gap-2">
-                          {Object.entries(m.productSummary).map(([type, stats]: any) => (
-                            <div key={type} className="flex justify-between items-center text-xs border-b border-white pb-1">
-                              <span className="font-bold text-primary">{type}</span>
-                              <span className="text-muted-foreground">{stats.qty.toFixed(2)} {type === 'Milk' ? 'L' : 'Kg'}</span>
-                              <span className="font-bold text-accent">₹{stats.amount.toFixed(2)}</span>
-                            </div>
-                          ))}
-                          <div className="flex justify-between items-center pt-2 font-bold text-sm">
-                            <span>Grand Total</span>
-                            <span className="text-primary">₹{m.totalAmount.toFixed(2)}</span>
+                  <TableRow className="bg-primary/[0.02]">
+                    <TableCell colSpan={3} className="p-0 animate-in slide-in-from-top-2 duration-300">
+                      <div className="p-6 space-y-4">
+                        <div className="space-y-2">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70 mb-3">Product Breakdown</h4>
+                          {Object.entries(m.productSummary).length > 0 ? (
+                            Object.entries(m.productSummary).map(([type, stats]: any) => (
+                              <div key={type} className="flex justify-between items-center py-2 border-b border-primary/5 last:border-none">
+                                <div className="flex items-center space-x-2">
+                                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                  <span className="font-bold text-sm">{type}</span>
+                                </div>
+                                <div className="text-right">
+                                  <span className="text-xs font-medium text-muted-foreground mr-3">{stats.qty.toFixed(2)} {type === 'Milk' ? 'L' : 'Kg'}</span>
+                                  <span className="font-black text-sm text-accent">₹{stats.amount.toFixed(2)}</span>
+                                </div>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-xs text-muted-foreground italic">No consumption recorded.</p>
+                          )}
+                          <div className="flex justify-between items-center pt-4 mt-2 border-t-2 border-primary/10 font-black text-primary text-base">
+                            <span>Total Payable</span>
+                            <span>₹{m.totalAmount.toFixed(2)}</span>
                           </div>
                         </div>
 
-                        {aiSummaries[m.id] ? (
-                          <div className="text-xs bg-white p-3 rounded-lg border border-accent/20 flex items-start">
-                            <Sparkles className="w-3 h-3 mr-2 text-accent shrink-0 mt-0.5" />
-                            <span>{aiSummaries[m.id]}</span>
-                          </div>
-                        ) : (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-7 text-[10px] text-primary"
-                            onClick={(e) => { e.stopPropagation(); generateAiSummary(m); }}
-                            disabled={loadingAi === m.id}
-                          >
-                            <Sparkles className="w-3 h-3 mr-2" /> {loadingAi === m.id ? 'Analyzing...' : 'Analyze with AI'}
-                          </Button>
-                        )}
+                        <div className="pt-2">
+                          {aiSummaries[m.id] ? (
+                            <div className="text-xs bg-accent/5 p-4 rounded-2xl border border-accent/10 flex items-start leading-relaxed shadow-sm">
+                              <Sparkles className="w-4 h-4 mr-3 text-accent shrink-0 mt-0.5" />
+                              <span className="text-foreground font-medium">{aiSummaries[m.id]}</span>
+                            </div>
+                          ) : (
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-10 w-full rounded-xl text-primary font-bold hover:bg-primary/10 border border-primary/10"
+                              onClick={(e) => { e.stopPropagation(); generateAiSummary(m); }}
+                              disabled={loadingAi === m.id}
+                            >
+                              <Sparkles className="w-4 h-4 mr-2" /> {loadingAi === m.id ? 'Analyzing with AI...' : 'Generate AI Insights'}
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -182,78 +203,81 @@ export function StatementsView({ onBack }: StatementsViewProps) {
     </div>
   );
 
+  const fromLimit = subDays(new Date(), 365);
+  const toLimit = new Date();
+
   return (
-    <div className="px-4 py-6 pb-24">
-      <div className="flex items-center space-x-2 mb-6">
+    <div className="px-4 py-6 pb-24 space-y-6">
+      <div className="flex items-center space-x-2">
         {onBack && (
-          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5" onClick={onBack}>
-            <ArrowLeft className="w-5 h-5" />
+          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 h-10 w-10 rounded-full" onClick={onBack}>
+            <ArrowLeft className="w-6 h-6" />
           </Button>
         )}
-        <h2 className="text-2xl font-headline font-bold text-foreground flex items-center">
-          <FileText className="w-6 h-6 mr-3 text-primary" /> Reports
+        <h2 className="text-2xl font-headline font-bold text-foreground">
+          Business <span className="text-primary">Reports</span>
         </h2>
       </div>
 
       <Tabs defaultValue="weekly" className="w-full">
-        <TabsList className="grid grid-cols-3 w-full mb-8 rounded-xl bg-primary/10">
-          <TabsTrigger value="weekly" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">Weekly</TabsTrigger>
-          <TabsTrigger value="monthly" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">Monthly</TabsTrigger>
-          <TabsTrigger value="custom" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">Custom</TabsTrigger>
+        <TabsList className="grid grid-cols-3 w-full p-1.5 rounded-2xl bg-primary/5 h-14">
+          <TabsTrigger value="weekly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">Weekly</TabsTrigger>
+          <TabsTrigger value="monthly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">Monthly</TabsTrigger>
+          <TabsTrigger value="custom" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">Custom</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="weekly" className="space-y-4">
-          {renderTable(weeklyData, "Past 7 Days Report")}
+        <TabsContent value="weekly" className="mt-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+          {renderTable(weeklyData, "Past 7 Days")}
         </TabsContent>
         
-        <TabsContent value="monthly">
-          {renderTable(monthlyData, "Current Month Summary")}
+        <TabsContent value="monthly" className="mt-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+          {renderTable(monthlyData, format(new Date(), 'MMMM yyyy'))}
         </TabsContent>
 
-        <TabsContent value="custom" className="space-y-6">
-          <div className="flex flex-col space-y-4">
+        <TabsContent value="custom" className="mt-8 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+          <div className="bg-primary/5 p-4 rounded-3xl border border-primary/10">
+            <h4 className="text-[10px] font-black uppercase tracking-widest text-primary mb-3 px-2">Select Date Range</h4>
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-start text-left font-normal h-12">
-                  <Calendar className="mr-2 h-4 w-4" />
+                <Button variant="outline" className="w-full justify-start text-left font-bold h-14 rounded-2xl border-primary/20 bg-white hover:bg-white hover:border-primary transition-colors">
+                  <Calendar className="mr-3 h-5 w-5 text-primary" />
                   {customRange.from ? (
                     customRange.to ? (
-                      <>
-                        {format(customRange.from, "LLL dd, y")} -{" "}
-                        {format(customRange.to, "LLL dd, y")}
-                      </>
+                      <span className="text-foreground">
+                        {format(customRange.from, "MMM dd, yyyy")} — {format(customRange.to, "MMM dd, yyyy")}
+                      </span>
                     ) : (
-                      format(customRange.from, "LLL dd, y")
+                      format(customRange.from, "MMM dd, yyyy")
                     )
                   ) : (
-                    <span>Pick a date range</span>
+                    <span className="text-muted-foreground">Pick range (Max 1 Year)</span>
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
+              <PopoverContent className="w-auto p-0 rounded-3xl shadow-2xl border-none" align="center">
                 <CalendarPicker
                   initialFocus
                   mode="range"
                   defaultMonth={customRange.from}
                   selected={{ from: customRange.from, to: customRange.to }}
                   onSelect={(range: any) => {
-                    if (range?.from && range?.to) {
-                      const diff = differenceInDays(range.to, range.from);
-                      if (diff > 365) {
-                        toast({ variant: "destructive", title: "Range too long", description: "Max 1 year range allowed." });
-                        return;
-                      }
-                      setCustomRange({ from: range.from, to: range.to });
-                    } else if (range?.from) {
-                      setCustomRange({ ...customRange, from: range.from });
+                    if (range?.from) {
+                      setCustomRange({ from: range.from, to: range.to || range.from });
                     }
+                  }}
+                  disabled={{
+                    before: fromLimit,
+                    after: toLimit
                   }}
                   numberOfMonths={1}
                 />
               </PopoverContent>
             </Popover>
+            <p className="text-[10px] text-muted-foreground mt-3 px-2 font-medium">
+              * Range restricted to the past 365 days from today.
+            </p>
           </div>
-          {renderTable(customData, "Custom Range Report")}
+          {renderTable(customData, "Custom Analysis")}
         </TabsContent>
       </Tabs>
     </div>
