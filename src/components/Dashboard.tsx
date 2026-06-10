@@ -63,7 +63,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     e.preventDefault();
     storage.savePrices(activeProfileId, editPrices);
     setPrices(editPrices);
-    toast({ title: "Prices Updated", description: "Rates saved to local storage." });
+    toast({ title: "Prices Updated", description: "Rates saved locally." });
   };
 
   const products = [
@@ -78,7 +78,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       <section>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-headline font-bold text-foreground">Our Products</h2>
-          
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="ghost" size="sm" className="text-primary font-bold">
@@ -86,9 +85,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
               </Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Set Local Prices</DialogTitle>
-              </DialogHeader>
+              <DialogHeader><DialogTitle>Set Local Prices</DialogTitle></DialogHeader>
               <form onSubmit={handleSavePrices} className="space-y-4 py-4">
                 <div className="grid grid-cols-2 gap-4">
                   {(Object.keys(editPrices) as ProductType[]).map((type) => (
@@ -107,14 +104,11 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             </DialogContent>
           </Dialog>
         </div>
-        
         <div className="grid grid-cols-2 gap-4">
           {products.map((p) => (
             <Card key={p.name} className="border-none shadow-sm hover:shadow-md transition-shadow cursor-pointer" onClick={() => onNavigate('consumption', p.type)}>
               <CardContent className="p-6 flex flex-col items-center text-center">
-                <div className={`${p.bg} p-4 rounded-2xl mb-4`}>
-                  <p.icon className={`w-8 h-8 ${p.color}`} />
-                </div>
+                <div className={`${p.bg} p-4 rounded-2xl mb-4`}><p.icon className={`w-8 h-8 ${p.color}`} /></div>
                 <h3 className="font-headline font-semibold text-sm">{p.name}</h3>
                 <p className="text-[10px] text-muted-foreground mt-1">₹{prices[p.type]}/{p.type === 'Milk' ? 'L' : 'Kg'}</p>
                 <ArrowRight className="w-4 h-4 mt-2 text-muted-foreground opacity-50" />
@@ -127,15 +121,9 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       <section className="bg-primary/5 p-6 rounded-3xl border border-primary/10">
         <h2 className="text-lg font-headline font-bold text-primary mb-2">Quick Actions</h2>
         <div className="grid grid-cols-1 gap-3">
-          <Button variant="outline" className="justify-start h-12 border-primary/20 text-foreground" onClick={() => onNavigate('members')}>
-            <UserPlus className="w-5 h-5 mr-3 text-primary" /> Manage Members
-          </Button>
-          <Button variant="outline" className="justify-start h-12 border-primary/20 text-foreground" onClick={() => onNavigate('statements')}>
-            <Package className="w-5 h-5 mr-3 text-primary" /> Reports & Analytics
-          </Button>
-          <Button variant="outline" className="justify-start h-12 border-primary/20 text-foreground" onClick={() => onNavigate('accounts')}>
-            <UserCircle className="w-5 h-5 mr-3 text-primary" /> Switch Business Account
-          </Button>
+          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('members')}><UserPlus className="w-5 h-5 mr-3 text-primary" /> Manage Members</Button>
+          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('statements')}><Package className="w-5 h-5 mr-3 text-primary" /> Reports & Analytics</Button>
+          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('accounts')}><UserCircle className="w-5 h-5 mr-3 text-primary" /> Switch Business Account</Button>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { storage, Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
@@ -35,13 +35,14 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
 
   const getAggregatedData = (start: Date, end: Date) => {
     if (!members.length || !transactions.length) return [];
-
-    const startStr = format(start, 'yyyy-MM-dd');
-    const endStr = format(end, 'yyyy-MM-dd');
     
     return members.map(member => {
       const memberTxs = transactions.filter(t => {
-        return t.memberId === member.id && t.date >= startStr && t.date <= endStr;
+        const txDate = new Date(t.date);
+        return t.memberId === member.id && isWithinInterval(txDate, { 
+          start: startOfDay(start), 
+          end: endOfDay(end) 
+        });
       });
       
       const productSummary = memberTxs.reduce((acc, t) => {
@@ -89,10 +90,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
   };
 
   const handleExport = () => {
-    const data = {
-      members: members,
-      transactions: transactions
-    };
+    const data = { members, transactions };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -101,7 +99,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast({ title: "Data Exported", description: "JSON file ready for backup or import." });
+    toast({ title: "Data Exported", description: "JSON file ready for backup." });
   };
 
   const renderTable = (data: any[], title: string) => (
@@ -163,12 +161,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
                               </div>
                             </div>
                           ))}
-                          <div className="flex justify-between items-center pt-4 mt-2 border-t-2 border-primary/10 font-black text-primary text-base">
-                            <span>Total Payable</span>
-                            <span>₹{m.totalAmount.toFixed(2)}</span>
-                          </div>
                         </div>
-
                         <div className="pt-2">
                           {aiSummaries[m.id] ? (
                             <div className="text-xs bg-accent/5 p-4 rounded-2xl border border-accent/10 flex items-start leading-relaxed shadow-sm">
@@ -199,9 +192,6 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     </div>
   );
 
-  const fromLimit = subDays(new Date(), 365);
-  const toLimit = new Date();
-
   return (
     <div className="px-4 py-6 pb-24 space-y-6">
       <div className="flex items-center space-x-2">
@@ -222,50 +212,26 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
           <TabsTrigger value="custom" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Custom</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="weekly" className="mt-8">
-          {renderTable(weeklyData, "Past 7 Days")}
-        </TabsContent>
-        
-        <TabsContent value="monthly" className="mt-8">
-          {renderTable(monthlyData, format(new Date(), 'MMMM yyyy'))}
-        </TabsContent>
-
+        <TabsContent value="weekly" className="mt-8">{renderTable(weeklyData, "Past 7 Days")}</TabsContent>
+        <TabsContent value="monthly" className="mt-8">{renderTable(monthlyData, format(new Date(), 'MMMM yyyy'))}</TabsContent>
         <TabsContent value="custom" className="mt-8 space-y-6">
           <div className="bg-primary/5 p-4 rounded-3xl border border-primary/10">
             <h4 className="text-[10px] font-black uppercase tracking-widest text-primary mb-3 px-2">Select Date Range</h4>
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-start text-left font-bold h-14 rounded-2xl border-primary/20 bg-white hover:bg-white hover:border-primary transition-colors">
+                <Button variant="outline" className="w-full justify-start text-left font-bold h-14 rounded-2xl border-primary/20 bg-white">
                   <Calendar className="mr-3 h-5 w-5 text-primary" />
-                  {customRange.from ? (
-                    customRange.to ? (
-                      <span className="text-foreground">
-                        {format(customRange.from, "MMM dd, yyyy")} — {format(customRange.to, "MMM dd, yyyy")}
-                      </span>
-                    ) : (
-                      format(customRange.from, "MMM dd, yyyy")
-                    )
-                  ) : (
-                    <span className="text-muted-foreground">Pick range (Max 1 Year)</span>
-                  )}
+                  {format(customRange.from, "MMM dd, yyyy")} — {format(customRange.to, "MMM dd, yyyy")}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0 rounded-3xl shadow-2xl border-none" align="center">
                 <CalendarPicker
-                  initialFocus
                   mode="range"
-                  defaultMonth={customRange.from}
                   selected={{ from: customRange.from, to: customRange.to }}
                   onSelect={(range: any) => {
-                    if (range?.from) {
-                      setCustomRange({ from: range.from, to: range.to || range.from });
-                    }
+                    if (range?.from) setCustomRange({ from: range.from, to: range.to || range.from });
                   }}
-                  disabled={{
-                    before: fromLimit,
-                    after: toLimit
-                  }}
-                  numberOfMonths={1}
+                  disabled={{ before: subDays(new Date(), 365), after: new Date() }}
                 />
               </PopoverContent>
             </Popover>

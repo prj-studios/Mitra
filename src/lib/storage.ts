@@ -38,7 +38,6 @@ const STORAGE_KEYS = {
 };
 
 export const storage = {
-  // Profiles
   getProfiles: (): Profile[] => {
     if (typeof window === 'undefined') return [];
     const data = localStorage.getItem(STORAGE_KEYS.PROFILES);
@@ -55,8 +54,6 @@ export const storage = {
     if (id) localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE, id);
     else localStorage.removeItem(STORAGE_KEYS.ACTIVE_PROFILE);
   },
-
-  // Members
   getMembers: (profileId: string): Member[] => {
     if (typeof window === 'undefined') return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.MEMBERS}_${profileId}`);
@@ -65,8 +62,6 @@ export const storage = {
   saveMembers: (profileId: string, members: Member[]) => {
     localStorage.setItem(`${STORAGE_KEYS.MEMBERS}_${profileId}`, JSON.stringify(members));
   },
-
-  // Transactions
   getTransactions: (profileId: string): Transaction[] => {
     if (typeof window === 'undefined') return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`);
@@ -75,12 +70,11 @@ export const storage = {
   saveTransactions: (profileId: string, txs: Transaction[]) => {
     localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`, JSON.stringify(txs));
   },
-
-  // Prices
   getPrices: (profileId: string): Prices => {
-    if (typeof window === 'undefined') return { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+    const defaultPrices = { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+    if (typeof window === 'undefined') return defaultPrices;
     const data = localStorage.getItem(`${STORAGE_KEYS.PRICES}_${profileId}`);
-    return data ? JSON.parse(data) : { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+    return data ? JSON.parse(data) : defaultPrices;
   },
   savePrices: (profileId: string, prices: Prices) => {
     localStorage.setItem(`${STORAGE_KEYS.PRICES}_${profileId}`, JSON.stringify(prices));
