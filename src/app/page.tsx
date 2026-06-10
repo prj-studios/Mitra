@@ -9,13 +9,16 @@ import { Dashboard } from '@/components/Dashboard';
 import { ConsumptionView } from '@/components/ConsumptionView';
 import { MemberManagement } from '@/components/MemberManagement';
 import { StatementsView } from '@/components/StatementsView';
+import { ImportView } from '@/components/ImportDataView';
+import { AccountManagement } from '@/components/AccountManagement';
 import { Toaster } from '@/components/ui/toaster';
+import { ProductType } from '@/lib/storage';
 
 export default function Home() {
   const [showSplash, setShowSplash] = useState(true);
   const [currentView, setCurrentView] = useState('home');
+  const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
 
-  // Simple hydration fix
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -27,21 +30,29 @@ export default function Home() {
     return <Splash onComplete={() => setShowSplash(false)} />;
   }
 
+  const navigateTo = (view: string, product?: ProductType) => {
+    if (product) setSelectedProduct(product);
+    setCurrentView(view);
+  };
+
   const renderContent = () => {
     const onBack = () => setCurrentView('home');
     
     switch (currentView) {
       case 'home':
-        return <Dashboard onNavigate={setCurrentView} />;
+        return <Dashboard onNavigate={navigateTo} />;
       case 'consumption':
-        return <ConsumptionView onBack={onBack} />;
+        return <ConsumptionView onBack={onBack} productType={selectedProduct} />;
       case 'members':
         return <MemberManagement onBack={onBack} />;
       case 'statements':
-      case 'accounts':
         return <StatementsView onBack={onBack} />;
+      case 'import':
+        return <ImportView onBack={onBack} />;
+      case 'accounts':
+        return <AccountManagement onBack={onBack} />;
       default:
-        return <Dashboard onNavigate={setCurrentView} />;
+        return <Dashboard onNavigate={navigateTo} />;
     }
   };
 

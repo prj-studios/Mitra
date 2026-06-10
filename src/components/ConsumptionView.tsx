@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays } from 'date-fns';
 import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft } from 'lucide-react';
-import { storage, Member, Transaction } from '@/lib/storage';
+import { storage, Member, Transaction, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -13,9 +13,10 @@ import { toast } from '@/hooks/use-toast';
 
 interface ConsumptionViewProps {
   onBack?: () => void;
+  productType: ProductType;
 }
 
-export function ConsumptionView({ onBack }: ConsumptionViewProps) {
+export function ConsumptionView({ onBack, productType }: ConsumptionViewProps) {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [members, setMembers] = useState<Member[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -25,45 +26,50 @@ export function ConsumptionView({ onBack }: ConsumptionViewProps) {
   useEffect(() => {
     setMembers(storage.getMembers().sort((a, b) => a.displayOrder - b.displayOrder));
     setTransactions(storage.getTransactions());
-  }, []);
+  }, [productType]);
 
   const weekStart = startOfWeek(selectedDate);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   const getTx = (memberId: string) => {
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
-    return transactions.find(t => t.memberId === memberId && t.date === dateStr && t.productType === 'Milk');
+    return transactions.find(t => t.memberId === memberId && t.date === dateStr && t.productType === productType);
   };
 
   const handleEdit = (memberId: string) => {
     const tx = getTx(memberId);
     setEditingMemberId(memberId);
     setEditForm(tx || {
+      id: Math.random().toString(36).substr(2, 9),
       memberId,
       date: format(selectedDate, 'yyyy-MM-dd'),
-      productType: 'Milk',
-      quantityLiters: 0,
-      quantityML: 0,
-      rate: 60,
+      productType: productType,
+      quantityMain: 0,
+      quantitySub: 0,
+      rate: productType === 'Milk' ? 60 : 400,
       totalAmount: 0
     });
   };
 
   const saveEdit = () => {
     if (!editingMemberId) return;
-    const qty = (editForm.quantityLiters || 0) + (editForm.quantityML || 0) / 1000;
+    const qty = (editForm.quantityMain || 0) + (editForm.quantitySub || 0) / 1000;
     const totalAmount = qty * (editForm.rate || 0);
     const updatedTx = { ...editForm, totalAmount } as Transaction;
     
     storage.upsertTransaction(updatedTx);
     setTransactions(storage.getTransactions());
     setEditingMemberId(null);
-    toast({ title: "Entry Updated", description: "Ledger updated for today." });
+    toast({ title: "Entry Updated", description: `${productType} ledger updated.` });
   };
+
+  const unitMain = productType === 'Milk' ? 'L' : 'Kg';
+  const unitSub = productType === 'Milk' ? 'ml' : 'g';
+  const labelMain = productType === 'Milk' ? 'Liters' : 'Kilos';
+  const labelSub = productType === 'Milk' ? 'Milliliters' : 'Grams';
 
   return (
     <div className="flex flex-col space-y-6">
-      {/* Date Strip Header */}
       <div className="bg-primary text-white p-4 rounded-b-3xl shadow-lg">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2">
@@ -73,7 +79,7 @@ export function ConsumptionView({ onBack }: ConsumptionViewProps) {
               </Button>
             )}
             <h2 className="text-xl font-headline font-bold">
-              {format(selectedDate, 'MMMM yyyy')}
+              {productType} - {format(selectedDate, 'MMM d')}
             </h2>
           </div>
           <div className="flex space-x-1">
@@ -112,8 +118,8 @@ export function ConsumptionView({ onBack }: ConsumptionViewProps) {
 
       <div className="px-4">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-headline font-semibold text-foreground">Member List (ML1)</h3>
-          <Badge variant="outline" className="border-primary/20 text-primary">Sequence Active</Badge>
+          <h3 className="text-lg font-headline font-semibold text-foreground">Member List</h3>
+          <Badge variant="outline" className="border-primary/20 text-primary">{productType} Active</Badge>
         </div>
 
         <div className="space-y-3">
@@ -129,7 +135,7 @@ export function ConsumptionView({ onBack }: ConsumptionViewProps) {
                       <h4 className="font-headline font-bold text-base">{member.name}</h4>
                       {!isEditing && (
                         <p className="text-xs text-muted-foreground">
-                          {tx ? `${tx.quantityLiters}L ${tx.quantityML}ml @ ₹${tx.rate}` : 'No entry for today'}
+                          {tx ? `${tx.quantityMain}${unitMain} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No entry for today'}
                         </p>
                       )}
                     </div>
@@ -148,20 +154,20 @@ export function ConsumptionView({ onBack }: ConsumptionViewProps) {
                   {isEditing && (
                     <div className="mt-4 grid grid-cols-2 gap-3 pt-4 border-t border-dashed">
                       <div className="space-y-1">
-                        <label className="text-[10px] uppercase font-bold text-muted-foreground">Liters</label>
+                        <label className="text-[10px] uppercase font-bold text-muted-foreground">{labelMain}</label>
                         <Input 
                           type="number" 
-                          value={editForm.quantityLiters} 
-                          onChange={e => setEditForm({...editForm, quantityLiters: parseInt(e.target.value)})}
+                          value={editForm.quantityMain} 
+                          onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value)})}
                           className="h-8"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] uppercase font-bold text-muted-foreground">Milliliters</label>
+                        <label className="text-[10px] uppercase font-bold text-muted-foreground">{labelSub}</label>
                         <Input 
                           type="number" 
-                          value={editForm.quantityML} 
-                          onChange={e => setEditForm({...editForm, quantityML: parseInt(e.target.value)})}
+                          value={editForm.quantitySub} 
+                          onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value)})}
                           className="h-8"
                         />
                       </div>
@@ -170,7 +176,7 @@ export function ConsumptionView({ onBack }: ConsumptionViewProps) {
                         <Input 
                           type="number" 
                           value={editForm.rate} 
-                          onChange={e => setEditForm({...editForm, rate: parseInt(e.target.value)})}
+                          onChange={e => setEditForm({...editForm, rate: parseFloat(e.target.value)})}
                           className="h-8"
                         />
                       </div>
