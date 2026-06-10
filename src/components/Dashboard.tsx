@@ -1,14 +1,11 @@
-
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, Database, UserCircle, Settings2 } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { cloudStorage, Transaction, ProductType, Prices } from '@/lib/storage';
+import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { format } from 'date-fns';
-import { useFirestore, useUser, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc } from 'firebase/firestore';
 import {
   Dialog,
   DialogContent,
@@ -25,29 +22,21 @@ interface DashboardProps {
 }
 
 export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
-  const db = useFirestore();
-  const { user } = useUser();
-  
   const today = format(new Date(), 'yyyy-MM-dd');
-  
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return query(
-      collection(db, 'users', user.uid, 'profiles', activeProfileId, 'transactions'),
-      where('date', '==', today)
-    );
-  }, [db, user, activeProfileId, today]);
+  const [prices, setPrices] = useState<Prices>({ Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 });
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [editPrices, setEditPrices] = useState<Prices>(prices);
 
-  const { data: todayTxs } = useCollection(transactionsQuery);
-  
-  const pricesRef = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return doc(db, 'users', user.uid, 'profiles', activeProfileId, 'config', 'prices');
-  }, [db, user, activeProfileId]);
+  useEffect(() => {
+    if (activeProfileId) {
+      setPrices(storage.getPrices(activeProfileId));
+      setTransactions(storage.getTransactions(activeProfileId));
+    }
+  }, [activeProfileId]);
 
-  const { data: cloudPrices } = useDoc(pricesRef);
-  
-  const prices: Prices = cloudPrices || { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+  useEffect(() => {
+    setEditPrices(prices);
+  }, [prices]);
 
   const totals = useMemo(() => {
     const newTotals: Record<ProductType, { qty: number; amount: number }> = {
@@ -57,13 +46,25 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       Dahi: { qty: 0, amount: 0 },
     };
 
-    todayTxs?.forEach(t => {
-      newTotals[t.productType as ProductType].qty += (t.quantityMain || 0) + (t.quantitySub || 0) / 1000;
-      newTotals[t.productType as ProductType].amount += t.totalAmount;
-    });
+    transactions
+      .filter(t => t.date === today)
+      .forEach(t => {
+        const type = t.productType as ProductType;
+        if (newTotals[type]) {
+          newTotals[type].qty += (t.quantityMain || 0) + (t.quantitySub || 0) / 1000;
+          newTotals[type].amount += t.totalAmount;
+        }
+      });
 
     return newTotals;
-  }, [todayTxs]);
+  }, [transactions, today]);
+
+  const handleSavePrices = (e: React.FormEvent) => {
+    e.preventDefault();
+    storage.savePrices(activeProfileId, editPrices);
+    setPrices(editPrices);
+    toast({ title: "Prices Updated", description: "Rates saved to local storage." });
+  };
 
   const products = [
     { name: 'Dudh (Milk)', type: 'Milk' as ProductType, icon: Milk, color: 'text-primary', bg: 'bg-primary/10' },
@@ -71,19 +72,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     { name: 'Ghee', type: 'Ghee' as ProductType, icon: Droplets, color: 'text-yellow-600', bg: 'bg-yellow-50' },
     { name: 'Dahi', type: 'Dahi' as ProductType, icon: ShoppingBasket, color: 'text-blue-400', bg: 'bg-blue-50' },
   ];
-
-  const [editPrices, setEditPrices] = useState<Prices>(prices);
-  
-  useEffect(() => {
-    if (cloudPrices) setEditPrices(cloudPrices);
-  }, [cloudPrices]);
-
-  const handleSavePrices = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!db || !user) return;
-    cloudStorage.savePrices(db, user.uid, activeProfileId, editPrices);
-    toast({ title: "Prices Updated", description: "Rates synced to cloud." });
-  };
 
   return (
     <div className="px-4 py-6 space-y-8">
@@ -99,7 +87,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Set Cloud Prices</DialogTitle>
+                <DialogTitle>Set Local Prices</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSavePrices} className="space-y-4 py-4">
                 <div className="grid grid-cols-2 gap-4">
@@ -109,12 +97,12 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                       <Input 
                         type="number" 
                         value={editPrices[type]} 
-                        onChange={e => setEditPrices({...editPrices, [type]: parseFloat(e.target.value)})} 
+                        onChange={e => setEditPrices({...editPrices, [type]: parseFloat(e.target.value) || 0})} 
                       />
                     </div>
                   ))}
                 </div>
-                <Button type="submit" className="w-full">Save to Cloud</Button>
+                <Button type="submit" className="w-full">Save Prices</Button>
               </form>
             </DialogContent>
           </Dialog>
@@ -154,7 +142,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       <section>
         <Card className="border-none bg-accent/10 shadow-none">
           <CardContent className="p-6">
-            <h3 className="text-accent font-headline font-bold text-lg mb-4">Today's Live Summary</h3>
+            <h3 className="text-accent font-headline font-bold text-lg mb-4">Today's Local Summary</h3>
             <div className="grid grid-cols-2 gap-4">
               {Object.entries(totals).map(([type, data]) => (
                 <div key={type} className="bg-white px-4 py-3 rounded-xl shadow-sm border border-accent/5">

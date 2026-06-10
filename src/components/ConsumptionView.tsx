@@ -1,10 +1,9 @@
-
 "use client"
 
-import React, { useState, useMemo } from 'react';
-import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth, startOfMonth } from 'date-fns';
+import React, { useState, useEffect, useMemo } from 'react';
+import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
 import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock } from 'lucide-react';
-import { cloudStorage, Transaction, ProductType, Prices } from '@/lib/storage';
+import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -17,8 +16,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from '@/hooks/use-toast';
-import { useFirestore, useUser, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, doc } from 'firebase/firestore';
 
 interface ConsumptionViewProps {
   onBack?: () => void;
@@ -27,42 +24,25 @@ interface ConsumptionViewProps {
 }
 
 export function ConsumptionView({ onBack, productType, activeProfileId }: ConsumptionViewProps) {
-  const db = useFirestore();
-  const { user } = useUser();
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [members, setMembers] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [prices, setPrices] = useState<Prices>({ Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 });
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Transaction>>({});
 
-  const membersQuery = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return query(
-      collection(db, 'users', user.uid, 'profiles', activeProfileId, 'members'),
-      orderBy('displayOrder', 'asc')
-    );
-  }, [db, user, activeProfileId]);
-
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return query(collection(db, 'users', user.uid, 'profiles', activeProfileId, 'transactions'));
-  }, [db, user, activeProfileId]);
-
-  const pricesRef = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return doc(db, 'users', user.uid, 'profiles', activeProfileId, 'config', 'prices');
-  }, [db, user, activeProfileId]);
-
-  const { data: members } = useCollection(membersQuery);
-  const { data: transactions } = useCollection(transactionsQuery);
-  const { data: cloudPrices } = useDoc(pricesRef);
-
-  const prices: Prices = cloudPrices || { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+  useEffect(() => {
+    setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
+    setTransactions(storage.getTransactions(activeProfileId));
+    setPrices(storage.getPrices(activeProfileId));
+  }, [activeProfileId]);
 
   const weekStart = startOfWeek(selectedDate);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   const getTx = (memberId: string) => {
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
-    return transactions?.find(t => t.memberId === memberId && t.date === dateStr && t.productType === productType);
+    return transactions.find(t => t.memberId === memberId && t.date === dateStr && t.productType === productType);
   };
 
   const isEditable = (date: Date) => {
@@ -72,7 +52,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
 
   const handleEdit = (memberId: string) => {
     if (!isEditable(selectedDate)) {
-      toast({ variant: "destructive", title: "Locked", description: "Cloud entries older than 3 days are locked." });
+      toast({ variant: "destructive", title: "Locked", description: "Entries older than 3 days are locked." });
       return;
     }
     const tx = getTx(memberId);
@@ -90,14 +70,16 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   };
 
   const saveEdit = () => {
-    if (!db || !user || !editingMemberId) return;
-    const qty = (editForm.quantityMain || 0) + (editForm.quantitySub || 0) / 1000;
+    if (!editingMemberId) return;
+    const qty = (Number(editForm.quantityMain) || 0) + (Number(editForm.quantitySub) || 0) / 1000;
     const totalAmount = qty * (editForm.rate || 0);
     const updatedTx = { ...editForm, totalAmount } as Transaction;
     
-    cloudStorage.upsertTransaction(db, user.uid, activeProfileId, updatedTx);
+    const newTxs = [...transactions.filter(t => t.id !== updatedTx.id), updatedTx];
+    storage.saveTransactions(activeProfileId, newTxs);
+    setTransactions(newTxs);
     setEditingMemberId(null);
-    toast({ title: "Entry Synced", description: "Record updated in cloud." });
+    toast({ title: "Saved", description: "Entry updated locally." });
   };
 
   const unitMain = productType === 'Milk' ? 'L' : 'Kg';
@@ -160,7 +142,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
 
       <div className="px-4 pb-20">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-headline font-semibold text-foreground">Cloud Ledger</h3>
+          <h3 className="text-lg font-headline font-semibold text-foreground">Daily Ledger</h3>
           {!isEditable(selectedDate) ? (
             <Badge variant="destructive" className="rounded-full">
               <Lock className="w-3 h-3 mr-1" /> Locked
@@ -171,7 +153,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
         </div>
 
         <div className="space-y-3">
-          {members?.map((member) => {
+          {members.map((member) => {
             const tx = getTx(member.id);
             const isEditing = editingMemberId === member.id;
             return (
@@ -182,7 +164,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                       <h4 className="font-headline font-bold">{member.name}</h4>
                       {!isEditing && (
                         <p className="text-xs text-muted-foreground">
-                          {tx ? `${tx.quantityMain}${unitMain} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No cloud records'}
+                          {tx ? `${tx.quantityMain}${unitMain} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No records today'}
                         </p>
                       )}
                     </div>
@@ -202,15 +184,15 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                     <div className="mt-4 grid grid-cols-2 gap-3 pt-4 border-t border-dashed">
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitMain}</label>
-                        <Input type="number" value={editForm.quantityMain} onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value)})} className="h-9" />
+                        <Input type="number" value={editForm.quantityMain} onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value) || 0})} className="h-9" />
                       </div>
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitSub}</label>
-                        <Input type="number" value={editForm.quantitySub} onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value)})} className="h-9" />
+                        <Input type="number" value={editForm.quantitySub} onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value) || 0})} className="h-9" />
                       </div>
                       <div className="flex items-end col-span-2">
                         <Button className="w-full h-9 bg-accent font-bold" onClick={saveEdit}>
-                          <Check className="w-4 h-4 mr-2" /> Sync to Cloud
+                          <Check className="w-4 h-4 mr-2" /> Save Entry
                         </Button>
                       </div>
                     </div>

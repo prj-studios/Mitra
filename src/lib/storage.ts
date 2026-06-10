@@ -1,8 +1,3 @@
-
-import { Firestore, doc, setDoc, collection, addDoc, updateDoc, deleteDoc, getDoc, getDocs, query, orderBy, where, serverTimestamp } from 'firebase/firestore';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
-
 export interface Member {
   id: string;
   name: string;
@@ -34,81 +29,60 @@ export interface Prices {
   Dahi: number;
 }
 
-// Helper functions for cloud mutations with proper error handling
-export const cloudStorage = {
-  async addProfile(db: Firestore, userId: string, name: string) {
-    const profilesRef = collection(db, 'users', userId, 'profiles');
-    addDoc(profilesRef, { name, createdAt: serverTimestamp() })
-      .catch(async (e) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: profilesRef.path,
-          operation: 'create',
-          requestResourceData: { name }
-        }));
-      });
+const STORAGE_KEYS = {
+  MEMBERS: 'milkmitra_members',
+  TRANSACTIONS: 'milkmitra_transactions',
+  PROFILES: 'milkmitra_profiles',
+  ACTIVE_PROFILE: 'milkmitra_active_profile',
+  PRICES: 'milkmitra_prices'
+};
+
+export const storage = {
+  // Profiles
+  getProfiles: (): Profile[] => {
+    if (typeof window === 'undefined') return [];
+    const data = localStorage.getItem(STORAGE_KEYS.PROFILES);
+    return data ? JSON.parse(data) : [];
+  },
+  saveProfiles: (profiles: Profile[]) => {
+    localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(profiles));
+  },
+  getActiveProfileId: (): string | null => {
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE);
+  },
+  setActiveProfileId: (id: string | null) => {
+    if (id) localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE, id);
+    else localStorage.removeItem(STORAGE_KEYS.ACTIVE_PROFILE);
   },
 
-  async deleteProfile(db: Firestore, userId: string, profileId: string) {
-    const docRef = doc(db, 'users', userId, 'profiles', profileId);
-    deleteDoc(docRef).catch(async (e) => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: docRef.path,
-        operation: 'delete'
-      }));
-    });
+  // Members
+  getMembers: (profileId: string): Member[] => {
+    if (typeof window === 'undefined') return [];
+    const data = localStorage.getItem(`${STORAGE_KEYS.MEMBERS}_${profileId}`);
+    return data ? JSON.parse(data) : [];
+  },
+  saveMembers: (profileId: string, members: Member[]) => {
+    localStorage.setItem(`${STORAGE_KEYS.MEMBERS}_${profileId}`, JSON.stringify(members));
   },
 
-  async addMember(db: Firestore, userId: string, profileId: string, member: Omit<Member, 'id'>) {
-    const ref = collection(db, 'users', userId, 'profiles', profileId, 'members');
-    addDoc(ref, member).catch(async (e) => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: ref.path,
-        operation: 'create',
-        requestResourceData: member
-      }));
-    });
+  // Transactions
+  getTransactions: (profileId: string): Transaction[] => {
+    if (typeof window === 'undefined') return [];
+    const data = localStorage.getItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`);
+    return data ? JSON.parse(data) : [];
+  },
+  saveTransactions: (profileId: string, txs: Transaction[]) => {
+    localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`, JSON.stringify(txs));
   },
 
-  async updateMember(db: Firestore, userId: string, profileId: string, memberId: string, name: string) {
-    const ref = doc(db, 'users', userId, 'profiles', profileId, 'members', memberId);
-    updateDoc(ref, { name }).catch(async (e) => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: ref.path,
-        operation: 'update',
-        requestResourceData: { name }
-      }));
-    });
+  // Prices
+  getPrices: (profileId: string): Prices => {
+    if (typeof window === 'undefined') return { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
+    const data = localStorage.getItem(`${STORAGE_KEYS.PRICES}_${profileId}`);
+    return data ? JSON.parse(data) : { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
   },
-
-  async deleteMember(db: Firestore, userId: string, profileId: string, memberId: string) {
-    const ref = doc(db, 'users', userId, 'profiles', profileId, 'members', memberId);
-    deleteDoc(ref).catch(async (e) => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: ref.path,
-        operation: 'delete'
-      }));
-    });
-  },
-
-  async upsertTransaction(db: Firestore, userId: string, profileId: string, tx: Transaction) {
-    const ref = doc(db, 'users', userId, 'profiles', profileId, 'transactions', tx.id);
-    setDoc(ref, tx, { merge: true }).catch(async (e) => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: ref.path,
-        operation: 'write',
-        requestResourceData: tx
-      }));
-    });
-  },
-
-  async savePrices(db: Firestore, userId: string, profileId: string, prices: Prices) {
-    const ref = doc(db, 'users', userId, 'profiles', profileId, 'config', 'prices');
-    setDoc(ref, prices).catch(async (e) => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: ref.path,
-        operation: 'write',
-        requestResourceData: prices
-      }));
-    });
+  savePrices: (profileId: string, prices: Prices) => {
+    localStorage.setItem(`${STORAGE_KEYS.PRICES}_${profileId}`, JSON.stringify(prices));
   }
 };

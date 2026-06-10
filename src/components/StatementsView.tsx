@@ -1,10 +1,9 @@
-
 "use client"
 
-import React, { useState, useMemo } from 'react';
-import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, parseISO, startOfDay } from 'date-fns';
+import React, { useState, useMemo, useEffect } from 'react';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
-import { Member, Transaction } from '@/lib/storage';
+import { storage, Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,8 +11,6 @@ import { memberAccountSummary } from '@/ai/flows/member-account-summary';
 import { toast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
-import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
 
 interface StatementsViewProps {
   onBack?: () => void;
@@ -21,9 +18,8 @@ interface StatementsViewProps {
 }
 
 export function StatementsView({ onBack, activeProfileId }: StatementsViewProps) {
-  const db = useFirestore();
-  const { user } = useUser();
-  
+  const [members, setMembers] = useState<Member[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [aiSummaries, setAiSummaries] = useState<Record<string, string>>({});
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
@@ -32,29 +28,20 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     to: new Date()
   });
 
-  const membersQuery = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return query(collection(db, 'users', user.uid, 'profiles', activeProfileId, 'members'), orderBy('displayOrder', 'asc'));
-  }, [db, user, activeProfileId]);
-
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return query(collection(db, 'users', user.uid, 'profiles', activeProfileId, 'transactions'));
-  }, [db, user, activeProfileId]);
-
-  const { data: members } = useCollection<Member>(membersQuery);
-  const { data: transactions } = useCollection<Transaction>(transactionsQuery);
+  useEffect(() => {
+    setMembers(storage.getMembers(activeProfileId));
+    setTransactions(storage.getTransactions(activeProfileId));
+  }, [activeProfileId]);
 
   const getAggregatedData = (start: Date, end: Date) => {
-    if (!members || !transactions) return [];
+    if (!members.length || !transactions.length) return [];
 
     const startStr = format(start, 'yyyy-MM-dd');
     const endStr = format(end, 'yyyy-MM-dd');
     
     return members.map(member => {
       const memberTxs = transactions.filter(t => {
-        return t.memberId === member.id && 
-          t.date >= startStr && t.date <= endStr;
+        return t.memberId === member.id && t.date >= startStr && t.date <= endStr;
       });
       
       const productSummary = memberTxs.reduce((acc, t) => {
@@ -103,18 +90,18 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
 
   const handleExport = () => {
     const data = {
-      members: members || [],
-      transactions: transactions || []
+      members: members,
+      transactions: transactions
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `MilkMitra_CloudExport_${format(new Date(), 'yyyyMMdd')}.json`;
+    link.download = `MilkMitra_Export_${format(new Date(), 'yyyyMMdd')}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast({ title: "Cloud Data Exported", description: "JSON file ready for backup or import." });
+    toast({ title: "Data Exported", description: "JSON file ready for backup or import." });
   };
 
   const renderTable = (data: any[], title: string) => (
@@ -138,7 +125,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
             {data.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={3} className="text-center py-12 text-muted-foreground">
-                  No cloud records found for this range.
+                  No records found for this range.
                 </TableCell>
               </TableRow>
             ) : data.map(m => (
@@ -150,7 +137,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
                   <TableCell className="font-medium py-5">
                     <div className="flex flex-col">
                       <span className="font-bold">{m.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">{m.txCount} entries synced</span>
+                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">{m.txCount} entries</span>
                     </div>
                   </TableCell>
                   <TableCell className="text-right font-black text-accent text-base">₹{m.totalAmount.toFixed(2)}</TableCell>
@@ -160,7 +147,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
                 </TableRow>
                 {expandedMember === m.id && (
                   <TableRow className="bg-primary/[0.02]">
-                    <TableCell colSpan={3} className="p-0 animate-in slide-in-from-top-2 duration-300">
+                    <TableCell colSpan={3} className="p-0">
                       <div className="p-6 space-y-4">
                         <div className="space-y-2">
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70 mb-3">Product Breakdown</h4>
@@ -196,7 +183,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
                               onClick={(e) => { e.stopPropagation(); generateAiSummary(m); }}
                               disabled={loadingAi === m.id}
                             >
-                              <Sparkles className="w-4 h-4 mr-2" /> {loadingAi === m.id ? 'Analyzing with AI...' : 'Generate AI Insights'}
+                              <Sparkles className="w-4 h-4 mr-2" /> {loadingAi === m.id ? 'Analyzing...' : 'Generate AI Insights'}
                             </Button>
                           )}
                         </div>
@@ -224,26 +211,26 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
           </Button>
         )}
         <h2 className="text-2xl font-headline font-bold text-foreground">
-          Business <span className="text-primary">Reports</span>
+          Local <span className="text-primary">Reports</span>
         </h2>
       </div>
 
       <Tabs defaultValue="weekly" className="w-full">
         <TabsList className="grid grid-cols-3 w-full p-1.5 rounded-2xl bg-primary/5 h-14">
-          <TabsTrigger value="weekly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">Weekly</TabsTrigger>
-          <TabsTrigger value="monthly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">Monthly</TabsTrigger>
-          <TabsTrigger value="custom" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">Custom</TabsTrigger>
+          <TabsTrigger value="weekly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Weekly</TabsTrigger>
+          <TabsTrigger value="monthly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Monthly</TabsTrigger>
+          <TabsTrigger value="custom" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Custom</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="weekly" className="mt-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <TabsContent value="weekly" className="mt-8">
           {renderTable(weeklyData, "Past 7 Days")}
         </TabsContent>
         
-        <TabsContent value="monthly" className="mt-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <TabsContent value="monthly" className="mt-8">
           {renderTable(monthlyData, format(new Date(), 'MMMM yyyy'))}
         </TabsContent>
 
-        <TabsContent value="custom" className="mt-8 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <TabsContent value="custom" className="mt-8 space-y-6">
           <div className="bg-primary/5 p-4 rounded-3xl border border-primary/10">
             <h4 className="text-[10px] font-black uppercase tracking-widest text-primary mb-3 px-2">Select Date Range</h4>
             <Popover>

@@ -1,15 +1,12 @@
-
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, User, Edit2, Trash2, Check, X, ArrowLeft, ChevronUp, ChevronDown } from 'lucide-react';
-import { cloudStorage, Member } from '@/lib/storage';
+import { storage, Member } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
-import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
 
 interface MemberManagementProps {
   onBack?: () => void;
@@ -17,43 +14,57 @@ interface MemberManagementProps {
 }
 
 export function MemberManagement({ onBack, activeProfileId }: MemberManagementProps) {
-  const db = useFirestore();
-  const { user } = useUser();
+  const [members, setMembers] = useState<Member[]>([]);
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
 
-  const membersQuery = useMemoFirebase(() => {
-    if (!db || !user || !activeProfileId) return null;
-    return query(
-      collection(db, 'users', user.uid, 'profiles', activeProfileId, 'members'),
-      orderBy('displayOrder', 'asc')
-    );
-  }, [db, user, activeProfileId]);
-
-  const { data: members, loading } = useCollection(membersQuery);
+  useEffect(() => {
+    setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
+  }, [activeProfileId]);
 
   const handleAdd = () => {
-    if (!db || !user || !newName.trim()) return;
-    cloudStorage.addMember(db, user.uid, activeProfileId, {
-      name: newName,
-      displayOrder: members?.length || 0
-    });
+    if (!newName.trim()) return;
+    const newMember: Member = { 
+      id: Date.now().toString(), 
+      name: newName, 
+      displayOrder: members.length 
+    };
+    const updated = [...members, newMember];
+    storage.saveMembers(activeProfileId, updated);
+    setMembers(updated);
     setNewName('');
-    toast({ title: "Added", description: `${newName} added to cloud list.` });
+    toast({ title: "Added", description: `${newName} added to list.` });
   };
 
   const handleSaveEdit = () => {
-    if (!db || !user || !editingId) return;
-    cloudStorage.updateMember(db, user.uid, activeProfileId, editingId, editName);
+    if (!editingId) return;
+    const updated = members.map(m => m.id === editingId ? { ...m, name: editName } : m);
+    storage.saveMembers(activeProfileId, updated);
+    setMembers(updated);
     setEditingId(null);
-    toast({ title: "Updated", description: "Member name synced." });
+    toast({ title: "Updated", description: "Member name saved." });
   };
 
   const handleDelete = (id: string) => {
-    if (!db || !user) return;
-    cloudStorage.deleteMember(db, user.uid, activeProfileId, id);
-    toast({ variant: "destructive", title: "Removed", description: "Member deleted from cloud." });
+    const updated = members.filter(m => m.id !== id);
+    storage.saveMembers(activeProfileId, updated);
+    setMembers(updated);
+    toast({ variant: "destructive", title: "Removed", description: "Member deleted." });
+  };
+
+  const moveMember = (id: string, direction: 'up' | 'down') => {
+    const index = members.findIndex(m => m.id === id);
+    if ((direction === 'up' && index === 0) || (direction === 'down' && index === members.length - 1)) return;
+
+    const newMembers = [...members];
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    [newMembers[index], newMembers[targetIndex]] = [newMembers[targetIndex], newMembers[index]];
+
+    // Re-assign display order
+    const updated = newMembers.map((m, i) => ({ ...m, displayOrder: i }));
+    storage.saveMembers(activeProfileId, updated);
+    setMembers(updated);
   };
 
   return (
@@ -64,7 +75,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
             <ArrowLeft className="w-6 h-6" />
           </Button>
         )}
-        <h2 className="text-2xl font-headline font-bold">Cloud Members</h2>
+        <h2 className="text-2xl font-headline font-bold">Local Members</h2>
       </div>
 
       <div className="flex space-x-2 bg-white p-2 rounded-2xl shadow-sm border border-primary/5">
@@ -80,15 +91,17 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
       </div>
 
       <div className="space-y-3">
-        {loading ? (
-          <p className="text-center py-10">Syncing members...</p>
-        ) : members?.map((m) => (
+        {members.map((m) => (
           <Card key={m.id} className="border-none shadow-sm bg-white">
             <CardContent className="p-4 flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="bg-primary/5 p-2 rounded-xl flex flex-col items-center">
-                  <ChevronUp className="w-4 h-4 text-primary" />
-                  <ChevronDown className="w-4 h-4 text-primary" />
+                  <button onClick={() => moveMember(m.id, 'up')} className="hover:bg-primary/10 rounded">
+                    <ChevronUp className="w-4 h-4 text-primary" />
+                  </button>
+                  <button onClick={() => moveMember(m.id, 'down')} className="hover:bg-primary/10 rounded">
+                    <ChevronDown className="w-4 h-4 text-primary" />
+                  </button>
                 </div>
                 {editingId === m.id ? (
                   <Input value={editName} onChange={e => setEditName(e.target.value)} className="h-9 min-w-[140px]" />

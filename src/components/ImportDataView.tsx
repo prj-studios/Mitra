@@ -1,14 +1,12 @@
-
 "use client"
 
 import React, { useState } from 'react';
-import { ArrowLeft, Upload, FileJson, AlertCircle } from 'lucide-react';
-import { cloudStorage } from '@/lib/storage';
+import { ArrowLeft, Upload, AlertCircle } from 'lucide-react';
+import { storage } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useFirestore, useUser } from '@/firebase';
 
 interface ImportViewProps {
   onBack: () => void;
@@ -16,54 +14,28 @@ interface ImportViewProps {
 }
 
 export function ImportView({ onBack, activeProfileId }: ImportViewProps) {
-  const db = useFirestore();
-  const { user } = useUser();
   const [jsonInput, setJsonInput] = useState('');
   const [importing, setImporting] = useState(false);
 
   const handleImport = async () => {
-    if (!db || !user || !activeProfileId) return;
-    
     try {
       setImporting(true);
       const data = JSON.parse(jsonInput);
       
-      let memberCount = 0;
-      let txCount = 0;
-
       if (data.members && Array.isArray(data.members)) {
-        for (const member of data.members) {
-          await cloudStorage.addMember(db, user.uid, activeProfileId, {
-            name: member.name,
-            displayOrder: member.displayOrder || 0
-          });
-          memberCount++;
-        }
+        const currentMembers = storage.getMembers(activeProfileId);
+        storage.saveMembers(activeProfileId, [...currentMembers, ...data.members]);
       }
 
       if (data.transactions && Array.isArray(data.transactions)) {
-        for (const tx of data.transactions) {
-          // Ensure we have a unique ID for the cloud entry
-          const cloudTx = {
-            ...tx,
-            id: tx.id || `${tx.memberId}-${tx.date}-${tx.productType}-${Math.random().toString(36).substr(2, 9)}`
-          };
-          await cloudStorage.upsertTransaction(db, user.uid, activeProfileId, cloudTx);
-          txCount++;
-        }
+        const currentTxs = storage.getTransactions(activeProfileId);
+        storage.saveTransactions(activeProfileId, [...currentTxs, ...data.transactions]);
       }
       
-      toast({ 
-        title: "Import Successful", 
-        description: `Synced ${memberCount} members and ${txCount} transactions to cloud.` 
-      });
+      toast({ title: "Import Successful", description: "Data merged with current account." });
       onBack();
     } catch (e) {
-      toast({ 
-        variant: "destructive", 
-        title: "Invalid Data", 
-        description: "Please check your JSON format." 
-      });
+      toast({ variant: "destructive", title: "Invalid Data", description: "Please check your JSON format." });
     } finally {
       setImporting(false);
     }
@@ -75,7 +47,7 @@ export function ImportView({ onBack, activeProfileId }: ImportViewProps) {
         <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5" onClick={onBack}>
           <ArrowLeft className="w-5 h-5" />
         </Button>
-        <h2 className="text-xl font-headline font-bold text-foreground">Cloud Import</h2>
+        <h2 className="text-xl font-headline font-bold text-foreground">Import Data</h2>
       </div>
 
       <Alert className="bg-primary/5 border-primary/20">
@@ -101,7 +73,7 @@ export function ImportView({ onBack, activeProfileId }: ImportViewProps) {
           disabled={importing || !jsonInput.trim()}
           className="w-full bg-primary hover:bg-primary/90 h-12 shadow-lg shadow-primary/20"
         >
-          <Upload className="w-4 h-4 mr-2" /> {importing ? 'Syncing to Cloud...' : 'Start Import Process'}
+          <Upload className="w-4 h-4 mr-2" /> {importing ? 'Importing...' : 'Start Import Process'}
         </Button>
       </div>
     </div>

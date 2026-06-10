@@ -1,79 +1,65 @@
-
 "use client"
 
-import React, { useState, useMemo } from 'react';
-import { ArrowLeft, UserCircle, Plus, Check, Trash2, LogOut } from 'lucide-react';
-import { cloudStorage, Profile } from '@/lib/storage';
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, UserCircle, Plus, Trash2 } from 'lucide-react';
+import { storage, Profile } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
-import { useFirestore, useUser, useCollection, useAuth, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
 
 interface AccountManagementProps {
   onBack: () => void;
-  onSelectProfile?: (id: string) => void;
+  onSelectProfile?: (id: string | null) => void;
 }
 
 export function AccountManagement({ onBack, onSelectProfile }: AccountManagementProps) {
-  const db = useFirestore();
-  const auth = useAuth();
-  const { user } = useUser();
+  const [profiles, setProfiles] = useState<Profile[]>([]);
   const [newProfileName, setNewProfileName] = useState('');
 
-  const profilesQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
-    return query(collection(db, 'users', user.uid, 'profiles'), orderBy('createdAt', 'desc'));
-  }, [db, user]);
-
-  const { data: profiles, loading } = useCollection(profilesQuery);
+  useEffect(() => {
+    setProfiles(storage.getProfiles());
+  }, []);
 
   const switchAccount = (id: string) => {
     if (onSelectProfile) {
       onSelectProfile(id);
-      toast({ title: "Account Switched", description: "Loading cloud data ledger..." });
+      toast({ title: "Account Switched", description: "Loading local data ledger..." });
       onBack();
     }
   };
 
   const handleAddAccount = () => {
-    if (!db || !user || !newProfileName.trim()) return;
-    cloudStorage.addProfile(db, user.uid, newProfileName);
+    if (!newProfileName.trim()) return;
+    const newProfile: Profile = { id: Date.now().toString(), name: newProfileName };
+    const updated = [...profiles, newProfile];
+    storage.saveProfiles(updated);
+    setProfiles(updated);
     setNewProfileName('');
-    toast({ title: "Account Created", description: `"${newProfileName}" is now online.` });
+    toast({ title: "Account Created", description: `"${newProfileName}" added locally.` });
   };
 
   const handleDeleteAccount = (id: string) => {
-    if (!db || !user) return;
-    cloudStorage.deleteProfile(db, user.uid, id);
-    toast({ variant: "destructive", title: "Deleted", description: "Account removed from cloud." });
-  };
-
-  const handleLogout = () => {
-    if (auth) signOut(auth);
+    const updated = profiles.filter(p => p.id !== id);
+    storage.saveProfiles(updated);
+    setProfiles(updated);
+    toast({ variant: "destructive", title: "Deleted", description: "Account removed." });
   };
 
   return (
     <div className="px-4 py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5" onClick={onBack}>
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <h2 className="text-xl font-headline font-bold text-foreground">Switch Account</h2>
-        </div>
-        <Button variant="outline" size="sm" className="text-destructive border-destructive/20" onClick={handleLogout}>
-          <LogOut className="w-4 h-4 mr-2" /> Log Out
+      <div className="flex items-center space-x-2">
+        <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5" onClick={onBack}>
+          <ArrowLeft className="w-5 h-5" />
         </Button>
+        <h2 className="text-xl font-headline font-bold text-foreground">Switch Account</h2>
       </div>
 
       <div className="space-y-3">
-        {loading ? (
-          <p className="text-center text-muted-foreground py-10">Syncing with cloud...</p>
+        {profiles.length === 0 ? (
+          <p className="text-center text-muted-foreground py-10">No accounts created yet.</p>
         ) : (
-          profiles?.map((p) => (
+          profiles.map((p) => (
             <Card 
               key={p.id} 
               className="border-2 transition-all cursor-pointer border-transparent hover:border-primary/20"

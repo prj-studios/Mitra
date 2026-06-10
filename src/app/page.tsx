@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -11,42 +10,26 @@ import { MemberManagement } from '@/components/MemberManagement';
 import { StatementsView } from '@/components/StatementsView';
 import { ImportView } from '@/components/ImportDataView';
 import { AccountManagement } from '@/components/AccountManagement';
-import { AuthView } from '@/components/AuthView';
 import { Toaster } from '@/components/ui/toaster';
-import { ProductType } from '@/lib/storage';
-import { useUser } from '@/firebase';
+import { ProductType, storage } from '@/lib/storage';
 
 export default function Home() {
-  const { user, loading } = useUser();
   const [showSplash, setShowSplash] = useState(true);
   const [currentView, setCurrentView] = useState('home');
   const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
 
   useEffect(() => {
-    // Attempt to load last active profile from local storage as a hint
-    const saved = localStorage.getItem('milkmitra_active_profile_id');
-    if (saved) setActiveProfileId(saved);
+    setActiveProfileId(storage.getActiveProfileId());
   }, []);
 
-  const handleSetProfile = (id: string) => {
+  const handleSetProfile = (id: string | null) => {
     setActiveProfileId(id);
-    localStorage.setItem('milkmitra_active_profile_id', id);
+    storage.setActiveProfileId(id);
   };
 
   if (showSplash) {
     return <Splash onComplete={() => setShowSplash(false)} />;
-  }
-
-  if (loading) return null;
-
-  if (!user) {
-    return (
-      <div className="min-h-screen flex flex-col bg-background">
-        <AuthView />
-        <Toaster />
-      </div>
-    );
   }
 
   const navigateTo = (view: string, product?: ProductType) => {
