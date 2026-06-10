@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Plus, User, Edit2, Trash2, Check, X, ArrowLeft } from 'lucide-react';
+import { Plus, User, Edit2, Trash2, Check, X, ArrowLeft, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
 import { storage, Member } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,71 +77,85 @@ export function MemberManagement({ onBack }: MemberManagementProps) {
     <div className="px-4 py-6 space-y-6">
       <div className="flex items-center space-x-2">
         {onBack && (
-          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5" onClick={onBack}>
-            <ArrowLeft className="w-5 h-5" />
+          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 h-10 w-10 rounded-full" onClick={onBack}>
+            <ArrowLeft className="w-6 h-6" />
           </Button>
         )}
-        <h2 className="text-xl font-headline font-bold text-foreground">Member List</h2>
+        <h2 className="text-2xl font-headline font-bold text-foreground">Member List</h2>
       </div>
 
-      <div className="flex space-x-2">
+      <div className="flex space-x-2 bg-white p-2 rounded-2xl shadow-sm border border-primary/5">
         <Input 
           placeholder="New member name..." 
           value={newMemberName}
           onChange={e => setNewMemberName(e.target.value)}
-          className="bg-white border-primary/20"
+          className="bg-transparent border-none shadow-none focus-visible:ring-0"
         />
-        <Button onClick={addMember} className="bg-primary hover:bg-primary/90">
+        <Button onClick={addMember} className="bg-primary hover:bg-primary/90 h-10 w-10 p-0 rounded-xl">
           <Plus className="w-5 h-5" />
         </Button>
       </div>
 
       <div className="space-y-3">
         {members.map((m, i) => (
-          <Card key={m.id} className="border-none shadow-sm overflow-hidden bg-white">
+          <Card key={m.id} className="border-none shadow-sm overflow-hidden bg-white hover:shadow-md transition-shadow">
             <CardContent className="p-4 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="flex flex-col space-y-1">
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => moveMember(i, 'up')} disabled={i === 0}>
-                    <Plus className="w-3 h-3 rotate-180" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => moveMember(i, 'down')} disabled={i === members.length - 1}>
-                    <Plus className="w-3 h-3" />
-                  </Button>
+              <div className="flex items-center space-x-4">
+                {/* Modern Sequence Control (Sliding/Chevron Style) */}
+                <div className="flex flex-col bg-primary/5 rounded-lg border border-primary/10 overflow-hidden">
+                  <button
+                    onClick={() => moveMember(i, 'up')}
+                    disabled={i === 0}
+                    className="p-1.5 hover:bg-primary/10 disabled:opacity-20 transition-colors"
+                  >
+                    <ChevronUp className="w-4 h-4 text-primary" />
+                  </button>
+                  <div className="h-px bg-primary/10 w-full" />
+                  <button
+                    onClick={() => moveMember(i, 'down')}
+                    disabled={i === members.length - 1}
+                    className="p-1.5 hover:bg-primary/10 disabled:opacity-20 transition-colors"
+                  >
+                    <ChevronDown className="w-4 h-4 text-primary" />
+                  </button>
                 </div>
-                {editingId === m.id ? (
-                  <Input 
-                    value={editName} 
-                    onChange={e => setEditName(e.target.value)}
-                    className="h-8 py-0 min-w-[150px]"
-                    autoFocus
-                  />
-                ) : (
-                  <div className="flex items-center space-x-3">
-                    <div className="bg-primary/10 p-2 rounded-full">
-                      <User className="w-4 h-4 text-primary" />
+
+                <div className="flex items-center space-x-3">
+                  <GripVertical className="w-4 h-4 text-muted-foreground/30" />
+                  {editingId === m.id ? (
+                    <Input 
+                      value={editName} 
+                      onChange={e => setEditName(e.target.value)}
+                      className="h-9 py-0 min-w-[150px] border-primary/20"
+                      autoFocus
+                    />
+                  ) : (
+                    <div className="flex items-center space-x-3">
+                      <div className="bg-primary/10 p-2 rounded-full">
+                        <User className="w-4 h-4 text-primary" />
+                      </div>
+                      <span className="font-bold text-foreground">{m.name}</span>
                     </div>
-                    <span className="font-medium">{m.name}</span>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               <div className="flex space-x-1">
                 {editingId === m.id ? (
                   <>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-accent" onClick={saveEdit}>
-                      <Check className="w-4 h-4" />
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-accent hover:bg-accent/10" onClick={saveEdit}>
+                      <Check className="w-5 h-5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setEditingId(null)}>
-                      <X className="w-4 h-4" />
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-destructive/10" onClick={() => setEditingId(null)}>
+                      <X className="w-5 h-5" />
                     </Button>
                   </>
                 ) : (
                   <>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => startEdit(m)}>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-full" onClick={() => startEdit(m)}>
                       <Edit2 className="w-4 h-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteMember(m.id)}>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-destructive/10 rounded-full" onClick={() => deleteMember(m.id)}>
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   </>
