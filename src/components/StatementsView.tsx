@@ -1,11 +1,11 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, parseISO, startOfYear, differenceInDays, startOfDay } from 'date-fns';
-import { FileText, Calendar, Filter, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
-import { storage, Member, Transaction, ProductType } from '@/lib/storage';
+import { format, subDays, startOfMonth, endOfMonth, parseISO, startOfDay } from 'date-fns';
+import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { storage, Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { memberAccountSummary } from '@/ai/flows/member-account-summary';
@@ -24,7 +24,7 @@ export function StatementsView({ onBack }: StatementsViewProps) {
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   const [customRange, setCustomRange] = useState<{from: Date, to: Date}>({
-    from: subDays(new Date(), 30),
+    from: subDays(new Date(), 7),
     to: new Date()
   });
 
@@ -34,14 +34,13 @@ export function StatementsView({ onBack }: StatementsViewProps) {
   }, []);
 
   const getAggregatedData = (start: Date, end: Date) => {
-    const s = startOfDay(start);
-    const e = startOfDay(end);
+    const startStr = format(start, 'yyyy-MM-dd');
+    const endStr = format(end, 'yyyy-MM-dd');
     
     return members.map(member => {
       const memberTxs = transactions.filter(t => {
-        const txDate = parseISO(t.date);
         return t.memberId === member.id && 
-          (txDate >= s && txDate <= e);
+          t.date >= startStr && t.date <= endStr;
       });
       
       const productSummary = memberTxs.reduce((acc, t) => {
@@ -60,7 +59,7 @@ export function StatementsView({ onBack }: StatementsViewProps) {
         txCount: memberTxs.length,
         transactions: memberTxs
       };
-    });
+    }).filter(m => m.txCount > 0).sort((a, b) => b.totalAmount - a.totalAmount);
   };
 
   const weeklyData = getAggregatedData(subDays(new Date(), 7), new Date());
@@ -125,7 +124,7 @@ export function StatementsView({ onBack }: StatementsViewProps) {
             {data.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={3} className="text-center py-12 text-muted-foreground">
-                  No data found for this range.
+                  No consumption found for this range.
                 </TableCell>
               </TableRow>
             ) : data.map(m => (
