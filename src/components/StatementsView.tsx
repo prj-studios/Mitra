@@ -1,8 +1,8 @@
 "use client"
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
-import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, addWeeks, isSameDay } from 'date-fns';
+import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { storage, Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -23,6 +23,10 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
   const [aiSummaries, setAiSummaries] = useState<Record<string, string>>({});
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
+  
+  // Weekly Scroller State
+  const [selectedWeekStart, setSelectedWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+  
   const [customRange, setCustomRange] = useState<{from: Date, to: Date}>({
     from: subDays(new Date(), 7),
     to: new Date()
@@ -64,9 +68,23 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     }).filter(m => m.txCount > 0).sort((a, b) => b.totalAmount - a.totalAmount);
   };
 
-  const weeklyData = useMemo(() => getAggregatedData(subDays(new Date(), 7), new Date()), [members, transactions]);
+  const weeklyData = useMemo(() => {
+    const start = selectedWeekStart;
+    const end = endOfWeek(selectedWeekStart, { weekStartsOn: 1 });
+    return getAggregatedData(start, end);
+  }, [members, transactions, selectedWeekStart]);
+
   const monthlyData = useMemo(() => getAggregatedData(startOfMonth(new Date()), endOfMonth(new Date())), [members, transactions]);
   const customData = useMemo(() => getAggregatedData(customRange.from, customRange.to), [members, transactions, customRange]);
+
+  // Generate week ranges for scroller
+  const weekRanges = useMemo(() => {
+    return Array.from({ length: 8 }, (_, i) => {
+      const start = startOfWeek(subWeeks(new Date(), i), { weekStartsOn: 1 });
+      const end = endOfWeek(start, { weekStartsOn: 1 });
+      return { start, end };
+    });
+  }, []);
 
   const generateAiSummary = async (memberData: any) => {
     setLoadingAi(memberData.id);
@@ -201,7 +219,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
           </Button>
         )}
         <h2 className="text-2xl font-headline font-bold text-foreground">
-          Local <span className="text-primary">Reports</span>
+          Reports
         </h2>
       </div>
 
@@ -212,8 +230,34 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
           <TabsTrigger value="custom" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Custom</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="weekly" className="mt-8">{renderTable(weeklyData, "Past 7 Days")}</TabsContent>
+        <TabsContent value="weekly" className="mt-8 space-y-6">
+          <div className="bg-primary/5 p-3 rounded-[2rem] overflow-hidden">
+            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar scroll-smooth">
+              {weekRanges.map((range) => {
+                const isSelected = isSameDay(range.start, selectedWeekStart);
+                return (
+                  <button
+                    key={range.start.toISOString()}
+                    onClick={() => setSelectedWeekStart(range.start)}
+                    className={`flex flex-col items-center justify-center min-w-[140px] py-4 px-3 rounded-2xl transition-all duration-300 ${
+                      isSelected ? 'bg-white text-primary shadow-lg scale-105' : 'text-primary/60 hover:bg-white/50'
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(range.start, 'MMM')}</span>
+                    <span className="text-xs font-bold whitespace-nowrap">
+                      {format(range.start, 'd')} - {format(range.end, 'd')}
+                    </span>
+                    <span className="text-[10px] opacity-60 mt-1 font-medium">{format(range.start, 'yyyy')}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {renderTable(weeklyData, `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`)}
+        </TabsContent>
+
         <TabsContent value="monthly" className="mt-8">{renderTable(monthlyData, format(new Date(), 'MMMM yyyy'))}</TabsContent>
+        
         <TabsContent value="custom" className="mt-8 space-y-6">
           <div className="bg-primary/5 p-4 rounded-3xl border border-primary/10">
             <h4 className="text-[10px] font-black uppercase tracking-widest text-primary mb-3 px-2">Select Date Range</h4>
