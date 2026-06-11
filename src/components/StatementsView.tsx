@@ -1,9 +1,10 @@
+
 "use client"
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
-import { storage, Member, Transaction } from '@/lib/storage';
+import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download } from 'lucide-react';
+import { storage, Member, Transaction, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -11,6 +12,8 @@ import { memberAccountSummary } from '@/ai/flows/member-account-summary';
 import { toast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 interface StatementsViewProps {
   onBack?: () => void;
@@ -24,7 +27,6 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   
-  // Scroller States
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [selectedMonthStart, setSelectedMonthStart] = useState(() => startOfMonth(new Date()));
   
@@ -69,21 +71,16 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     }).filter(m => m.txCount > 0).sort((a, b) => b.totalAmount - a.totalAmount);
   };
 
-  const weeklyData = useMemo(() => {
-    const start = selectedWeekStart;
-    const end = endOfWeek(selectedWeekStart, { weekStartsOn: 1 });
-    return getAggregatedData(start, end);
-  }, [members, transactions, selectedWeekStart]);
+  const currentData = useMemo(() => {
+    // Determine which tab is active based on state would be better but we follow render logic
+    // We'll calculate all for now or simplify. Let's use current selection.
+    return {
+      weekly: getAggregatedData(selectedWeekStart, endOfWeek(selectedWeekStart, { weekStartsOn: 1 })),
+      monthly: getAggregatedData(selectedMonthStart, endOfMonth(selectedMonthStart)),
+      custom: getAggregatedData(customRange.from, customRange.to)
+    };
+  }, [members, transactions, selectedWeekStart, selectedMonthStart, customRange]);
 
-  const monthlyData = useMemo(() => {
-    const start = selectedMonthStart;
-    const end = endOfMonth(selectedMonthStart);
-    return getAggregatedData(start, end);
-  }, [members, transactions, selectedMonthStart]);
-
-  const customData = useMemo(() => getAggregatedData(customRange.from, customRange.to), [members, transactions, customRange]);
-
-  // Generate ranges for scrollers
   const weekRanges = useMemo(() => {
     return Array.from({ length: 8 }, (_, i) => {
       const start = startOfWeek(subWeeks(new Date(), i), { weekStartsOn: 1 });
@@ -97,6 +94,104 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
       return startOfMonth(subMonths(new Date(), i));
     });
   }, []);
+
+  const generateMemberPdf = (memberData: any, periodLabel: string) => {
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    // Header
+    doc.setFontSize(22);
+    doc.setTextColor(23, 109, 186); // Primary Blue
+    doc.text('Milk Mitra Statement', pageWidth / 2, 20, { align: 'center' });
+    
+    doc.setFontSize(12);
+    doc.setTextColor(100);
+    doc.text(`Statement Period: ${periodLabel}`, pageWidth / 2, 28, { align: 'center' });
+
+    doc.setDrawColor(23, 109, 186);
+    doc.line(20, 32, pageWidth - 20, 32);
+
+    // Member Info
+    doc.setFontSize(14);
+    doc.setTextColor(0);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Member Details:', 20, 42);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(12);
+    doc.text(`Name: ${memberData.name}`, 20, 48);
+    if (memberData.mobile) doc.text(`Mobile: ${memberData.mobile}`, 20, 54);
+    if (memberData.address) doc.text(`Address: ${memberData.address}`, 20, 60);
+
+    let currentY = 70;
+
+    // Group transactions by product type
+    const groupedTxs: Record<string, Transaction[]> = memberData.transactions.reduce((acc: any, t: Transaction) => {
+      if (!acc[t.productType]) acc[t.productType] = [];
+      acc[t.productType].push(t);
+      return acc;
+    }, {});
+
+    Object.entries(groupedTxs).forEach(([type, txs]: [string, any[]]) => {
+      // Check for page overflow
+      if (currentY > 240) {
+        doc.addPage();
+        currentY = 20;
+      }
+
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(23, 109, 186);
+      doc.text(`${type} Summary`, 20, currentY);
+      currentY += 5;
+
+      const unit = type === 'Milk' || type === 'Dahi' ? 'L' : 'Kg';
+      const subUnit = type === 'Milk' || type === 'Dahi' ? 'ml' : 'g';
+
+      const tableData = txs.map(t => [
+        format(new Date(t.date), 'dd MMM yyyy'),
+        `${t.quantityMain} ${unit} ${t.quantitySub} ${subUnit}`,
+        `Rs. ${t.rate.toFixed(2)}`,
+        `Rs. ${t.totalAmount.toFixed(2)}`
+      ]);
+
+      autoTable(doc, {
+        startY: currentY,
+        head: [['Date', 'Quantity', 'Rate', 'Amount']],
+        body: tableData,
+        theme: 'striped',
+        headStyles: { fillColor: [23, 109, 186], textColor: [255, 255, 255], fontStyle: 'bold' },
+        margin: { left: 20, right: 20 },
+        styles: { fontSize: 10 },
+      });
+
+      const lastY = (doc as any).lastAutoTable.finalY;
+      const productTotal = memberData.productSummary[type].amount;
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(0);
+      doc.text(`Subtotal for ${type}: Rs. ${productTotal.toFixed(2)}`, pageWidth - 20, lastY + 10, { align: 'right' });
+      
+      currentY = lastY + 20;
+    });
+
+    // Grand Total
+    if (currentY > 260) doc.addPage(), currentY = 20;
+    
+    doc.setDrawColor(200);
+    doc.line(20, currentY - 5, pageWidth - 20, currentY - 5);
+    doc.setFontSize(16);
+    doc.setTextColor(76, 176, 114); // Accent Green
+    doc.text(`Grand Total Amount: Rs. ${memberData.totalAmount.toFixed(2)}`, pageWidth - 20, currentY + 10, { align: 'right' });
+
+    // Footer
+    doc.setFontSize(10);
+    doc.setTextColor(150);
+    doc.text('Generated by Milk Mitra - RJ Studios', pageWidth / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' });
+
+    doc.save(`${memberData.name}_Statement_${format(new Date(), 'yyyyMMdd')}.pdf`);
+    toast({ title: "PDF Generated", description: `Statement for ${memberData.name} is ready.` });
+  };
 
   const generateAiSummary = async (memberData: any) => {
     setLoadingAi(memberData.id);
@@ -119,7 +214,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     }
   };
 
-  const handleExport = () => {
+  const handleExportJson = () => {
     const data = { members, transactions };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -129,15 +224,15 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast({ title: "Data Exported", description: "JSON file ready for backup." });
+    toast({ title: "Data Exported", description: "Backup JSON file created." });
   };
 
-  const renderTable = (data: any[], title: string) => (
+  const renderTable = (data: any[], title: string, periodLabel: string) => (
     <div className="space-y-4">
       <div className="flex items-center justify-between px-1">
         <h3 className="font-headline font-bold text-primary">{title}</h3>
-        <Button variant="outline" size="sm" className="h-8 rounded-full border-primary/20 text-primary hover:bg-primary/5" onClick={handleExport}>
-          <Share2 className="w-3 h-3 mr-2" /> Export
+        <Button variant="outline" size="sm" className="h-8 rounded-full border-primary/20 text-primary hover:bg-primary/5" onClick={handleExportJson}>
+          <Share2 className="w-3 h-3 mr-2" /> Export JSON
         </Button>
       </div>
       <div className="bg-white rounded-3xl shadow-sm border border-primary/5 overflow-hidden">
@@ -177,8 +272,18 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
                   <TableRow className="bg-primary/[0.02]">
                     <TableCell colSpan={3} className="p-0">
                       <div className="p-6 space-y-4">
+                        <div className="flex justify-between items-center mb-2">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">Product Breakdown</h4>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="h-8 text-[10px] font-black uppercase tracking-tighter rounded-full border-accent/20 text-accent hover:bg-accent/5"
+                            onClick={(e) => { e.stopPropagation(); generateMemberPdf(m, periodLabel); }}
+                          >
+                            <FileDown className="w-3 h-3 mr-1" /> Download PDF Statement
+                          </Button>
+                        </div>
                         <div className="space-y-2">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70 mb-3">Product Breakdown</h4>
                           {Object.entries(m.productSummary).map(([type, stats]: any) => (
                             <div key={type} className="flex justify-between items-center py-2 border-b border-primary/5 last:border-none">
                               <div className="flex items-center space-x-2">
@@ -186,7 +291,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
                                 <span className="font-bold text-sm">{type}</span>
                               </div>
                               <div className="text-right">
-                                <span className="text-xs font-medium text-muted-foreground mr-3">{stats.qty.toFixed(2)} {type === 'Milk' ? 'L' : 'Kg'}</span>
+                                <span className="text-xs font-medium text-muted-foreground mr-3">{stats.qty.toFixed(2)} {type === 'Milk' || type === 'Dahi' ? 'L' : 'Kg'}</span>
                                 <span className="font-black text-sm text-accent">₹{stats.amount.toFixed(2)}</span>
                               </div>
                             </div>
@@ -265,7 +370,11 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
               })}
             </div>
           </div>
-          {renderTable(weeklyData, `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`)}
+          {renderTable(
+            currentData.weekly, 
+            `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`,
+            `${format(selectedWeekStart, 'dd MMM')} to ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'dd MMM yyyy')}`
+          )}
         </TabsContent>
 
         <TabsContent value="monthly" className="mt-8 space-y-6">
@@ -290,7 +399,11 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
               })}
             </div>
           </div>
-          {renderTable(monthlyData, format(selectedMonthStart, 'MMMM yyyy'))}
+          {renderTable(
+            currentData.monthly, 
+            format(selectedMonthStart, 'MMMM yyyy'),
+            format(selectedMonthStart, 'MMMM yyyy')
+          )}
         </TabsContent>
         
         <TabsContent value="custom" className="mt-8 space-y-6">
@@ -315,9 +428,14 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
               </PopoverContent>
             </Popover>
           </div>
-          {renderTable(customData, "Custom Analysis")}
+          {renderTable(
+            currentData.custom, 
+            "Custom Analysis",
+            `${format(customRange.from, 'dd MMM yyyy')} to ${format(customRange.to, 'dd MMM yyyy')}`
+          )}
         </TabsContent>
       </Tabs>
     </div>
   );
 }
+
