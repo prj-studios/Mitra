@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2, Download } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2, Download, TrendingUp } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
@@ -39,13 +39,15 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     setEditPrices(prices);
   }, [prices]);
 
-  const totals = useMemo(() => {
+  const { productTotals, grandTotal } = useMemo(() => {
     const newTotals: Record<ProductType, { qty: number; amount: number }> = {
       Milk: { qty: 0, amount: 0 },
       Paneer: { qty: 0, amount: 0 },
       Ghee: { qty: 0, amount: 0 },
       Dahi: { qty: 0, amount: 0 },
     };
+
+    let totalAmount = 0;
 
     transactions
       .filter(t => t.date === today)
@@ -54,10 +56,11 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         if (newTotals[type]) {
           newTotals[type].qty += (t.quantityMain || 0) + (t.quantitySub || 0) / 1000;
           newTotals[type].amount += t.totalAmount;
+          totalAmount += t.totalAmount;
         }
       });
 
-    return newTotals;
+    return { productTotals: newTotals, grandTotal: totalAmount };
   }, [transactions, today]);
 
   const handleSavePrices = (e: React.FormEvent) => {
@@ -130,14 +133,20 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       </section>
 
       <section>
-        <Card className="border-none bg-accent/10 shadow-none">
+        <Card className="border-none bg-accent/10 shadow-none overflow-hidden">
           <CardContent className="p-6">
-            <h3 className="text-accent font-headline font-bold text-lg mb-4">Today's Local Summary</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-accent font-headline font-bold text-lg">Today's Local Summary</h3>
+              <div className="flex items-center bg-accent/20 px-3 py-1 rounded-full">
+                <TrendingUp className="w-4 h-4 text-accent mr-2" />
+                <span className="text-xs font-black text-accent tracking-tighter">Grand Total: ₹{grandTotal.toFixed(2)}</span>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-4">
-              {Object.entries(totals).map(([type, data]) => (
+              {Object.entries(productTotals).map(([type, data]) => (
                 <div key={type} className="bg-white px-4 py-3 rounded-xl shadow-sm border border-accent/5">
                   <p className="text-[10px] uppercase font-bold text-muted-foreground">{type}</p>
-                  <p className="text-base font-bold text-foreground">{data.qty.toFixed(1)} {type === 'Milk' ? 'L' : 'Kg'}</p>
+                  <p className="text-base font-bold text-foreground">{data.qty.toFixed(1)} {type === 'Milk' || type === 'Dahi' ? 'L' : 'Kg'}</p>
                   <p className="text-[10px] font-bold text-accent">₹{data.amount.toFixed(0)}</p>
                 </div>
               ))}
@@ -148,3 +157,4 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     </div>
   );
 }
+
