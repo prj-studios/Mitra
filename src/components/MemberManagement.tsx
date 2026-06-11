@@ -27,19 +27,29 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
     setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
   }, [activeProfileId]);
 
+  const handleMobileInputChange = (val: string) => {
+    // Only allow numbers and limit to 10 characters
+    const digits = val.replace(/\D/g, '').slice(0, 10);
+    setNewMobile(digits);
+  };
+
+  const handleEditMobileInputChange = (val: string) => {
+    // Only allow numbers and limit to 10 characters
+    const digits = val.replace(/\D/g, '').slice(0, 10);
+    setEditForm({ ...editForm, mobile: digits });
+  };
+
   const handleAdd = () => {
     if (!newName.trim()) {
       toast({ variant: "destructive", title: "Error", description: "Name is required." });
       return;
     }
 
-    // Validation for mobile number: at least 10 digits
-    const digitsOnly = newMobile.replace(/\D/g, '');
-    if (newMobile && digitsOnly.length < 10) {
+    if (newMobile && newMobile.length !== 10) {
       toast({ 
         variant: "destructive", 
         title: "Invalid Mobile", 
-        description: "Mobile number must be at least 10 digits." 
+        description: "Mobile number must be exactly 10 digits." 
       });
       return;
     }
@@ -68,13 +78,11 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
   const handleSaveEdit = () => {
     if (!editingId) return;
 
-    // Validation for edit too
-    const digitsOnly = (editForm.mobile || '').replace(/\D/g, '');
-    if (editForm.mobile && digitsOnly.length < 10) {
+    if (editForm.mobile && editForm.mobile.length !== 10) {
       toast({ 
         variant: "destructive", 
         title: "Invalid Mobile", 
-        description: "Mobile number must be at least 10 digits." 
+        description: "Mobile number must be exactly 10 digits." 
       });
       return;
     }
@@ -134,10 +142,11 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
           <div className="relative">
             <Phone className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
             <Input 
-              placeholder="Mobile Number (10+ digits)" 
-              type="tel"
+              placeholder="Mobile Number (10 digits)" 
+              type="text"
+              inputMode="numeric"
               value={newMobile}
-              onChange={e => setNewMobile(e.target.value)}
+              onChange={e => handleMobileInputChange(e.target.value)}
               className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
             />
           </div>
@@ -190,7 +199,14 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
                 {editingId === m.id ? (
                   <div className="space-y-3">
                     <Input value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} placeholder="Name" className="h-9" />
-                    <Input value={editForm.mobile} onChange={e => setEditForm({...editForm, mobile: e.target.value})} placeholder="Mobile" type="tel" className="h-9" />
+                    <Input 
+                      value={editForm.mobile} 
+                      onChange={e => handleEditMobileInputChange(e.target.value)} 
+                      placeholder="Mobile (10 digits)" 
+                      type="text"
+                      inputMode="numeric"
+                      className="h-9" 
+                    />
                     <Input value={editForm.address} onChange={e => setEditForm({...editForm, address: e.target.value})} placeholder="Address" className="h-9" />
                     <div className="flex space-x-2 pt-1">
                       <Button size="sm" className="bg-accent h-8 flex-1" onClick={handleSaveEdit}><Check className="w-4 h-4 mr-1" /> Save</Button>
