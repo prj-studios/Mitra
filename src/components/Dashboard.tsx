@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
@@ -147,14 +146,14 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
               ))}
             </div>
 
-            <div className="mt-6 pt-4 border-t border-accent/10 flex justify-between items-center">
+            <div className="mt-6 p-4 bg-accent rounded-2xl flex justify-between items-center shadow-lg shadow-accent/20">
               <div className="flex items-center">
-                <div className="p-2 rounded-lg bg-accent/10 mr-3">
-                  <TrendingUp className="w-5 h-5 text-accent" />
+                <div className="p-2 rounded-lg bg-white/20 mr-3">
+                  <TrendingUp className="w-5 h-5 text-white" />
                 </div>
-                <span className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Grand Total</span>
+                <span className="text-sm font-bold text-accent-foreground uppercase tracking-wider">Grand Total</span>
               </div>
-              <span className="text-2xl font-black text-accent tracking-tighter">₹{grandTotal.toFixed(2)}</span>
+              <span className="text-2xl font-black text-accent-foreground tracking-tighter">₹{grandTotal.toFixed(2)}</span>
             </div>
           </CardContent>
         </Card>
