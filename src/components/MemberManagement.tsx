@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -12,9 +13,10 @@ import { cn } from '@/lib/utils';
 interface MemberManagementProps {
   onBack?: () => void;
   activeProfileId: string;
+  initialEditingMemberId?: string;
 }
 
-export function MemberManagement({ onBack, activeProfileId }: MemberManagementProps) {
+export function MemberManagement({ onBack, activeProfileId, initialEditingMemberId }: MemberManagementProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState('');
@@ -25,17 +27,37 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
   const [editForm, setEditForm] = useState<Partial<Member>>({});
 
   useEffect(() => {
-    setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
-  }, [activeProfileId]);
+    const loadedMembers = storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder);
+    setMembers(loadedMembers);
+
+    // If an initial ID is provided for editing, activate edit mode
+    if (initialEditingMemberId) {
+      const memberToEdit = loadedMembers.find(m => m.id === initialEditingMemberId);
+      if (memberToEdit) {
+        setEditingId(memberToEdit.id);
+        setEditForm({ 
+          name: memberToEdit.name, 
+          mobile: memberToEdit.mobile, 
+          address: memberToEdit.address 
+        });
+        
+        // Scroll to the editing card after a short delay
+        setTimeout(() => {
+          const element = document.getElementById(`member-card-${initialEditingMemberId}`);
+          if (element) {
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 300);
+      }
+    }
+  }, [activeProfileId, initialEditingMemberId]);
 
   const handleMobileInputChange = (val: string) => {
-    // Only allow numbers and limit to 10 characters
     const digits = val.replace(/\D/g, '').slice(0, 10);
     setNewMobile(digits);
   };
 
   const handleEditMobileInputChange = (val: string) => {
-    // Only allow numbers and limit to 10 characters
     const digits = val.replace(/\D/g, '').slice(0, 10);
     setEditForm({ ...editForm, mobile: digits });
   };
@@ -68,7 +90,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
     setNewName('');
     setNewMobile('');
     setNewAddress('');
-    setIsAdding(false); // Close the form after adding
+    setIsAdding(false);
     toast({ title: "Added", description: `${newName} added to list.` });
   };
 
@@ -189,7 +211,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
         {members.length === 0 ? (
           <p className="text-center text-muted-foreground py-12">No members found. Add your first member above.</p>
         ) : members.map((m, idx) => (
-          <Card key={m.id} className="border-none shadow-sm bg-white overflow-hidden">
+          <Card key={m.id} id={`member-card-${m.id}`} className={cn("border-none shadow-sm bg-white overflow-hidden transition-all duration-300", editingId === m.id ? "ring-2 ring-primary ring-offset-2" : "")}>
             <CardContent className="p-0 flex items-stretch">
               <div className="w-10 bg-primary/5 flex flex-col items-center justify-center border-r border-primary/10">
                 <button 
@@ -217,7 +239,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
 
               <div className="flex-1 p-4">
                 {editingId === m.id ? (
-                  <div className="space-y-3">
+                  <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
                     <Input value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} placeholder="Name" className="h-9" />
                     <Input 
                       value={editForm.mobile} 
@@ -226,6 +248,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
                       type="text"
                       inputMode="numeric"
                       className="h-9" 
+                      autoFocus={!!initialEditingMemberId}
                     />
                     <Input value={editForm.address} onChange={e => setEditForm({...editForm, address: e.target.value})} placeholder="Address" className="h-9" />
                     <div className="flex space-x-2 pt-1">

@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -16,10 +17,11 @@ import autoTable from 'jspdf-autotable';
 
 interface StatementsViewProps {
   onBack?: () => void;
+  onNavigate?: (view: string, product?: ProductType, memberId?: string) => void;
   activeProfileId: string;
 }
 
-export function StatementsView({ onBack, activeProfileId }: StatementsViewProps) {
+export function StatementsView({ onBack, onNavigate, activeProfileId }: StatementsViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [aiSummaries, setAiSummaries] = useState<Record<string, string>>({});
@@ -316,8 +318,11 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
                               <Button 
                                 variant="outline" 
                                 size="sm" 
-                                disabled
-                                className="h-10 text-[10px] font-black uppercase tracking-tighter rounded-xl border-dashed border-muted-foreground/20 text-muted-foreground flex-[2] bg-muted/5"
+                                className="h-10 text-[10px] font-black uppercase tracking-tighter rounded-xl border-dashed border-muted-foreground/20 text-muted-foreground flex-[2] bg-muted/5 hover:bg-primary/5 hover:text-primary transition-colors"
+                                onClick={(e) => { 
+                                  e.stopPropagation(); 
+                                  if (onNavigate) onNavigate('members', undefined, m.id); 
+                                }}
                               >
                                 <UserPlus className="w-4 h-4 mr-2" /> Add number to send on WhatsApp
                               </Button>

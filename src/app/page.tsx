@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -18,6 +19,7 @@ export default function Home() {
   const [currentView, setCurrentView] = useState('home');
   const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+  const [initialMemberId, setInitialMemberId] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveProfileId(storage.getActiveProfileId());
@@ -32,13 +34,18 @@ export default function Home() {
     return <Splash onComplete={() => setShowSplash(false)} />;
   }
 
-  const navigateTo = (view: string, product?: ProductType) => {
+  const navigateTo = (view: string, product?: ProductType, memberId?: string) => {
     if (product) setSelectedProduct(product);
+    if (memberId) setInitialMemberId(memberId);
+    else setInitialMemberId(null);
     setCurrentView(view);
   };
 
   const renderContent = () => {
-    const onBack = () => setCurrentView('home');
+    const onBack = () => {
+      setInitialMemberId(null);
+      setCurrentView('home');
+    };
     
     if (!activeProfileId && currentView !== 'accounts') {
       return <AccountManagement onBack={onBack} onSelectProfile={handleSetProfile} />;
@@ -50,9 +57,15 @@ export default function Home() {
       case 'consumption':
         return <ConsumptionView onBack={onBack} productType={selectedProduct} activeProfileId={activeProfileId!} />;
       case 'members':
-        return <MemberManagement onBack={onBack} activeProfileId={activeProfileId!} />;
+        return (
+          <MemberManagement 
+            onBack={onBack} 
+            activeProfileId={activeProfileId!} 
+            initialEditingMemberId={initialMemberId || undefined}
+          />
+        );
       case 'statements':
-        return <StatementsView onBack={onBack} activeProfileId={activeProfileId!} />;
+        return <StatementsView onBack={onBack} onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
       case 'import':
         return <ImportView onBack={onBack} activeProfileId={activeProfileId!} />;
       case 'accounts':
@@ -64,7 +77,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background selection:bg-primary/20">
-      <AppHeader onMenuClick={setCurrentView} />
+      <AppHeader onMenuClick={(view) => navigateTo(view)} />
       
       <main className="flex-1 pb-12 overflow-y-auto">
         <div className="container mx-auto max-w-md">
