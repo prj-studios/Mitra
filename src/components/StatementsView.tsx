@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -60,7 +59,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
           start: startOfDay(start), 
           end: endOfDay(end) 
         });
-      });
+      }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
       
       const productSummary = memberTxs.reduce((acc, t) => {
         if (!acc[t.productType]) acc[t.productType] = { qty: 0, amount: 0 };
@@ -87,7 +86,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       monthly: getAggregatedData(selectedMonthStart, endOfMonth(selectedMonthStart)),
       custom: getAggregatedData(customRange.from, customRange.to)
     };
-  }, [members, transactions, selectedWeekStart, setSelectedMonthStart, customRange]);
+  }, [members, transactions, selectedWeekStart, selectedMonthStart, customRange]);
 
   const weekRanges = useMemo(() => {
     return Array.from({ length: 8 }, (_, i) => {
@@ -241,20 +240,58 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   };
 
   const handleExportExcel = (data: any[], title: string) => {
-    const excelData = data.map(m => {
-      const row: any = { 'Member Name': m.name, 'Total Amount': m.totalAmount, 'Entry Count': m.txCount };
-      Object.entries(m.productSummary).forEach(([type, stats]: any) => {
-        row[`${type} Qty`] = stats.qty.toFixed(2);
-        row[`${type} Amount`] = stats.amount.toFixed(2);
-      });
-      return row;
+    const rows: any[] = [];
+    
+    // Add header info
+    rows.push({ 'Report Title': title, 'Export Date': format(new Date(), 'dd-MM-yyyy HH:mm') });
+    rows.push({}); // Empty row
+    
+    // Member details header
+    rows.push({
+      'Member Name': 'Member Name',
+      'Mobile': 'Mobile',
+      'Date': 'Date',
+      'Product': 'Product Type',
+      'Qty (Main)': 'Qty (Main)',
+      'Qty (Sub)': 'Qty (Sub)',
+      'Rate': 'Rate (Rs)',
+      'Amount': 'Amount (Rs)'
     });
 
-    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    data.forEach(m => {
+      m.transactions.forEach((t: Transaction) => {
+        rows.push({
+          'Member Name': m.name,
+          'Mobile': m.mobile || 'N/A',
+          'Date': format(new Date(t.date), 'dd-MM-yyyy'),
+          'Product': t.productType,
+          'Qty (Main)': t.quantityMain,
+          'Qty (Sub)': t.quantitySub,
+          'Rate': t.rate,
+          'Amount': t.totalAmount
+        });
+      });
+      // Add member subtotal
+      rows.push({
+        'Member Name': `${m.name} - TOTAL`,
+        'Amount': m.totalAmount
+      });
+      rows.push({}); // Space between members
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(rows, { skipHeader: true });
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Report");
-    XLSX.writeFile(workbook, `MilkMitra_${title.replace(/\s/g, '_')}_${format(new Date(), 'yyyyMMdd')}.xlsx`);
-    toast({ title: "Excel Exported", description: "Report downloaded as .xlsx file." });
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Detailed Ledger");
+    
+    // Auto-size columns (approximate)
+    const colWidths = [
+      { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
+      { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 15 }
+    ];
+    worksheet['!cols'] = colWidths;
+
+    XLSX.writeFile(workbook, `MilkMitra_Detailed_Ledger_${format(new Date(), 'yyyyMMdd')}.xlsx`);
+    toast({ title: "Detailed Excel Exported", description: "Member-wise detailed report downloaded." });
   };
 
   const handleExportScreenshot = async () => {
@@ -315,7 +352,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48 rounded-xl">
             <DropdownMenuItem onClick={() => handleExportExcel(data, title)} className="cursor-pointer">
-              <FileSpreadsheet className="w-4 h-4 mr-2 text-green-600" /> Export Excel
+              <FileSpreadsheet className="w-4 h-4 mr-2 text-green-600" /> Detailed Excel
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleExportScreenshot} className="cursor-pointer">
               <ImageIcon className="w-4 h-4 mr-2 text-blue-600" /> Save as Image
@@ -369,9 +406,20 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                             <Button variant="outline" size="sm" className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase" onClick={() => handleDownloadPdf(m, periodLabel)}>
                               <FileDown className="w-4 h-4 mr-2" /> PDF
                             </Button>
-                            <Button variant="outline" size="sm" className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase text-green-600 border-green-200" onClick={() => handleWhatsAppShare(m, periodLabel)}>
-                              <MessageSquare className="w-4 h-4 mr-2" /> Share
-                            </Button>
+                            {m.mobile ? (
+                              <Button variant="outline" size="sm" className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase text-green-600 border-green-200" onClick={() => handleWhatsAppShare(m, periodLabel)}>
+                                <MessageSquare className="w-4 h-4 mr-2" /> Share
+                              </Button>
+                            ) : (
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase text-orange-600 border-orange-200"
+                                onClick={() => onNavigate?.('members', undefined, m.id)}
+                              >
+                                <UserPlus className="w-4 h-4 mr-2" /> Add Number
+                              </Button>
+                            )}
                           </div>
                         </div>
                         <div className="pt-2 border-t border-primary/5">
