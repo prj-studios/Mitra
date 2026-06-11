@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -106,9 +107,8 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
 
-    // Header
     doc.setFontSize(22);
-    doc.setTextColor(23, 109, 186); // Primary Blue
+    doc.setTextColor(23, 109, 186); 
     doc.text('Milk Mitra Statement', pageWidth / 2, 20, { align: 'center' });
     
     doc.setFontSize(12);
@@ -118,7 +118,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     doc.setDrawColor(23, 109, 186);
     doc.line(20, 32, pageWidth - 20, 32);
 
-    // Member Info
     doc.setFontSize(14);
     doc.setTextColor(0);
     doc.setFont('helvetica', 'bold');
@@ -185,7 +184,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     doc.setDrawColor(200);
     doc.line(20, currentY - 5, pageWidth - 20, currentY - 5);
     doc.setFontSize(16);
-    doc.setTextColor(76, 176, 114); // Accent Green
+    doc.setTextColor(76, 176, 114); 
     doc.text(`Grand Total Amount: Rs. ${memberData.totalAmount.toFixed(2)}`, pageWidth - 20, currentY + 10, { align: 'right' });
 
     doc.setFontSize(10);
@@ -338,128 +337,105 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
 
   const renderTable = (data: any[], title: string, periodLabel: string) => (
     <div className="space-y-4" ref={reportRef}>
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between">
         <h3 className="text-lg font-headline font-bold text-primary">{title}</h3>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-9 rounded-xl border-primary/20 text-primary hover:bg-primary/5 font-bold transition-all active:scale-95">
+            <Button variant="outline" size="sm" className="border-primary/20 text-primary">
               <Download className="w-4 h-4 mr-2" /> Export
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 rounded-2xl shadow-xl border-primary/10 p-2">
-            <DropdownMenuItem onClick={() => handleExportExcel(data, title)} className="rounded-xl py-3 cursor-pointer">
-              <FileSpreadsheet className="w-4 h-4 mr-3 text-emerald-600" /> <span className="font-medium">Detailed Excel</span>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onClick={() => handleExportExcel(data, title)}>
+              <FileSpreadsheet className="w-4 h-4 mr-3 text-emerald-600" /> Excel
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleExportScreenshot} className="rounded-xl py-3 cursor-pointer">
-              <ImageIcon className="w-4 h-4 mr-3 text-sky-600" /> <span className="font-medium">Save as Image</span>
+            <DropdownMenuItem onClick={handleExportScreenshot}>
+              <ImageIcon className="w-4 h-4 mr-3 text-sky-600" /> Screenshot
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleExportJson} className="rounded-xl py-3 cursor-pointer">
-              <FileJson className="w-4 h-4 mr-3 text-amber-600" /> <span className="font-medium">Download JSON</span>
+            <DropdownMenuItem onClick={handleExportJson}>
+              <FileJson className="w-4 h-4 mr-3 text-amber-600" /> JSON
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="bg-white rounded-[2rem] shadow-sm border border-primary/5 overflow-hidden">
+      <div className="bg-white rounded-xl shadow-sm border border-border overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow className="bg-primary/[0.03] hover:bg-primary/[0.03] border-none">
-              <TableHead className="font-black text-primary uppercase text-[10px] tracking-widest py-5 px-6">Member</TableHead>
-              <TableHead className="font-black text-primary uppercase text-[10px] tracking-widest text-right py-5 px-6">Amount</TableHead>
-              <TableHead className="w-10 py-5"></TableHead>
+            <TableRow>
+              <TableHead className="font-bold">Member</TableHead>
+              <TableHead className="text-right font-bold">Amount</TableHead>
+              <TableHead className="w-10"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={3} className="text-center py-16 text-muted-foreground/60 font-medium italic">
+                <TableCell colSpan={3} className="text-center py-10 text-muted-foreground">
                   No records found for this range.
                 </TableCell>
               </TableRow>
             ) : data.map(m => (
               <React.Fragment key={m.id}>
                 <TableRow 
-                  className={`group cursor-pointer hover:bg-primary/[0.01] border-b border-primary/5 transition-colors ${expandedMember === m.id ? 'bg-primary/[0.02]' : ''}`}
+                  className="cursor-pointer hover:bg-muted/30"
                   onClick={() => setExpandedMember(expandedMember === m.id ? null : m.id)}
                 >
-                  <TableCell className="py-6 px-6">
+                  <TableCell>
                     <div className="flex flex-col">
-                      <span className="font-bold text-foreground group-hover:text-primary transition-colors">{m.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-tighter mt-0.5">{m.txCount} total entries</span>
+                      <span className="font-bold">{m.name}</span>
+                      <span className="text-[10px] text-muted-foreground uppercase">{m.txCount} entries</span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-right py-6 px-6">
-                    <span className="font-black text-accent text-lg">₹{m.totalAmount.toFixed(2)}</span>
+                  <TableCell className="text-right">
+                    <span className="font-bold text-accent">₹{m.totalAmount.toFixed(2)}</span>
                   </TableCell>
-                  <TableCell className="px-4">
-                    <div className={`transition-transform duration-300 ${expandedMember === m.id ? 'rotate-180 text-primary' : 'text-muted-foreground/30'}`}>
-                      <ChevronDown className="w-5 h-5" />
-                    </div>
+                  <TableCell>
+                    {expandedMember === m.id ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
                   </TableCell>
                 </TableRow>
                 {expandedMember === m.id && (
-                  <TableRow className="bg-white hover:bg-white">
-                    <TableCell colSpan={3} className="p-0">
-                      <div className="p-8 space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
-                        <div className="flex flex-col space-y-4">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-primary/70 px-1">Statement Services</h4>
-                          <div className="grid grid-cols-2 gap-3">
-                            <Button variant="outline" className="h-14 rounded-2xl bg-white border-primary/10 text-primary font-bold shadow-sm hover:border-primary/30 transition-all" onClick={() => handleDownloadPdf(m, periodLabel)}>
-                              <FileDown className="w-5 h-5 mr-3" /> <span className="text-sm">Download PDF</span>
+                  <TableRow className="bg-muted/10">
+                    <TableCell colSpan={3} className="p-4">
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(m, periodLabel)}>
+                            <FileDown className="w-4 h-4 mr-2" /> PDF
+                          </Button>
+                          {m.mobile ? (
+                            <Button variant="outline" size="sm" className="border-emerald-200 text-emerald-700" onClick={() => handleWhatsAppShare(m, periodLabel)}>
+                              <MessageSquare className="w-4 h-4 mr-2" /> WhatsApp
                             </Button>
-                            {m.mobile ? (
-                              <Button variant="outline" className="h-14 rounded-2xl bg-emerald-50/30 border-emerald-100 text-emerald-700 font-bold shadow-sm hover:bg-emerald-50 transition-all" onClick={() => handleWhatsAppShare(m, periodLabel)}>
-                                <MessageSquare className="w-5 h-5 mr-3" /> <span className="text-sm">Send WhatsApp</span>
-                              </Button>
-                            ) : (
-                              <Button 
-                                variant="outline" 
-                                className="h-14 rounded-2xl bg-amber-50/30 border-amber-100 text-amber-700 font-bold shadow-sm hover:bg-amber-50 transition-all"
-                                onClick={() => onNavigate?.('members', undefined, m.id)}
-                              >
-                                <UserPlus className="w-5 h-5 mr-3" /> <span className="text-sm">Add Mobile No.</span>
-                              </Button>
-                            )}
-                          </div>
+                          ) : (
+                            <Button variant="outline" size="sm" className="border-amber-200 text-amber-700" onClick={() => onNavigate?.('members', undefined, m.id)}>
+                              <UserPlus className="w-4 h-4 mr-2" /> Add Number
+                            </Button>
+                          )}
                         </div>
                         
-                        <div className="p-6 bg-primary/[0.02] rounded-3xl border border-primary/5">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-primary/70 mb-4">Breakdown by Product</h4>
-                          <div className="space-y-3">
-                            {Object.entries(m.productSummary).map(([type, stats]: any) => (
-                              <div key={type} className="flex justify-between items-center group/item">
-                                <span className="font-bold text-muted-foreground group-hover/item:text-foreground transition-colors">{type}</span>
-                                <div className="flex items-center space-x-3">
-                                  <span className="text-[10px] font-bold text-muted-foreground/60">{stats.qty.toFixed(1)} units</span>
-                                  <span className="font-black text-accent text-base">₹{stats.amount.toFixed(2)}</span>
-                                </div>
+                        <div className="bg-white p-3 rounded-lg border text-sm space-y-2">
+                          {Object.entries(m.productSummary).map(([type, stats]: any) => (
+                            <div key={type} className="flex justify-between items-center">
+                              <span className="font-medium text-muted-foreground">{type}</span>
+                              <div className="flex space-x-3">
+                                <span className="text-xs text-muted-foreground">{stats.qty.toFixed(2)} units</span>
+                                <span className="font-bold">₹{stats.amount.toFixed(2)}</span>
                               </div>
-                            ))}
-                          </div>
+                            </div>
+                          ))}
                         </div>
 
-                        <div className="relative overflow-hidden p-6 bg-gradient-to-br from-primary/5 to-transparent rounded-3xl border border-primary/10">
-                          <div className="flex items-center justify-between relative z-10">
-                            <div className="flex items-center">
-                              <Sparkles className="w-5 h-5 mr-3 text-primary animate-pulse" />
-                              <h4 className="text-sm font-bold text-primary">AI Account Summary</h4>
-                            </div>
+                        <div className="p-3 bg-primary/5 rounded-lg border border-primary/10">
+                          <div className="flex items-center justify-between mb-2">
+                            <h4 className="text-xs font-bold text-primary flex items-center">
+                              <Sparkles className="w-3 h-3 mr-1" /> AI Summary
+                            </h4>
                             {!aiSummaries[m.id] && (
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="h-8 text-[10px] font-black uppercase tracking-wider text-primary hover:bg-primary/10" 
-                                onClick={() => generateAiSummary(m)} 
-                                disabled={loadingAi === m.id}
-                              >
-                                {loadingAi === m.id ? 'Processing...' : 'Generate Now'}
+                              <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2" onClick={() => generateAiSummary(m)} disabled={loadingAi === m.id}>
+                                {loadingAi === m.id ? '...' : 'Generate'}
                               </Button>
                             )}
                           </div>
-                          {aiSummaries[m.id] && (
-                            <p className="mt-3 text-xs leading-relaxed font-medium text-primary/80 relative z-10">
-                              {aiSummaries[m.id]}
-                            </p>
-                          )}
+                          {aiSummaries[m.id] && <p className="text-[11px] leading-relaxed text-muted-foreground">{aiSummaries[m.id]}</p>}
                         </div>
                       </div>
                     </TableCell>
@@ -474,85 +450,75 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   );
 
   return (
-    <div className="px-4 py-8 pb-32 space-y-8 bg-background">
-      <div className="flex items-center space-x-3">
+    <div className="px-4 py-6 pb-20 space-y-6">
+      <div className="flex items-center space-x-2">
         {onBack && (
-          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 h-12 w-12 rounded-2xl shadow-sm border border-primary/5" onClick={onBack}>
-            <ArrowLeft className="w-6 h-6" />
+          <Button variant="ghost" size="icon" className="text-primary" onClick={onBack}>
+            <ArrowLeft className="w-5 h-5" />
           </Button>
         )}
-        <div>
-          <h2 className="text-3xl font-headline font-black text-primary tracking-tight">Reports</h2>
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Financial Analysis</p>
-        </div>
+        <h2 className="text-2xl font-headline font-bold text-primary">Reports</h2>
       </div>
 
       <Tabs defaultValue="weekly" className="w-full">
-        <TabsList className="grid grid-cols-3 w-full p-1.5 rounded-3xl bg-primary/5 border border-primary/10 h-[72px]">
-          <TabsTrigger value="weekly" className="rounded-2xl font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-xl transition-all h-full">Weekly</TabsTrigger>
-          <TabsTrigger value="monthly" className="rounded-2xl font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-xl transition-all h-full">Monthly</TabsTrigger>
-          <TabsTrigger value="custom" className="rounded-2xl font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-xl transition-all h-full">Custom Range</TabsTrigger>
+        <TabsList className="grid grid-cols-3 w-full mb-6">
+          <TabsTrigger value="weekly">Weekly</TabsTrigger>
+          <TabsTrigger value="monthly">Monthly</TabsTrigger>
+          <TabsTrigger value="custom">Custom</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="weekly" className="mt-10 space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <div className="bg-primary/5 p-4 rounded-[3rem] border border-primary/5">
-            <div className="flex space-x-3 overflow-x-auto pb-2 px-1 no-scrollbar scroll-smooth">
-              {weekRanges.map((range) => {
-                const isSelected = isSameDay(range.start, selectedWeekStart);
-                return (
-                  <button 
-                    key={range.start.toISOString()} 
-                    onClick={() => setSelectedWeekStart(range.start)} 
-                    className={`flex flex-col items-center justify-center min-w-[150px] py-6 rounded-[2rem] transition-all duration-300 ${
-                      isSelected ? 'bg-white text-primary shadow-2xl scale-105 ring-2 ring-primary/5' : 'text-primary/40 hover:bg-white/50'
-                    }`}
-                  >
-                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(range.start, 'MMM')}</span>
-                    <span className="text-sm font-black tracking-tight">{format(range.start, 'd')} - {format(range.end, 'd')}</span>
-                  </button>
-                );
-              })}
-            </div>
+        <TabsContent value="weekly" className="space-y-6">
+          <div className="flex space-x-2 overflow-x-auto pb-2 no-scrollbar">
+            {weekRanges.map((range) => {
+              const isSelected = isSameDay(range.start, selectedWeekStart);
+              return (
+                <button 
+                  key={range.start.toISOString()} 
+                  onClick={() => setSelectedWeekStart(range.start)} 
+                  className={`flex flex-col items-center justify-center min-w-[120px] p-3 rounded-xl transition-all ${
+                    isSelected ? 'bg-primary text-white shadow-md' : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  <span className="text-[10px] uppercase font-bold">{format(range.start, 'MMM')}</span>
+                  <span className="text-xs font-bold">{format(range.start, 'd')} - {format(range.end, 'd')}</span>
+                </button>
+              );
+            })}
           </div>
           {renderTable(currentData.weekly, `Statement for ${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`, "Selected Week")}
         </TabsContent>
 
-        <TabsContent value="monthly" className="mt-10 space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <div className="bg-primary/5 p-4 rounded-[3rem] border border-primary/5">
-            <div className="flex space-x-3 overflow-x-auto pb-2 px-1 no-scrollbar scroll-smooth">
-              {monthRanges.map((month) => {
-                const isSelected = isSameMonth(month, selectedMonthStart);
-                return (
-                  <button 
-                    key={month.toISOString()} 
-                    onClick={() => setSelectedMonthStart(month)} 
-                    className={`flex flex-col items-center justify-center min-w-[140px] py-6 rounded-[2rem] transition-all duration-300 ${
-                      isSelected ? 'bg-white text-primary shadow-2xl scale-105 ring-2 ring-primary/5' : 'text-primary/40 hover:bg-white/50'
-                    }`}
-                  >
-                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(month, 'yyyy')}</span>
-                    <span className="text-sm font-black tracking-tight">{format(month, 'MMMM')}</span>
-                  </button>
-                );
-              })}
-            </div>
+        <TabsContent value="monthly" className="space-y-6">
+          <div className="flex space-x-2 overflow-x-auto pb-2 no-scrollbar">
+            {monthRanges.map((month) => {
+              const isSelected = isSameMonth(month, selectedMonthStart);
+              return (
+                <button 
+                  key={month.toISOString()} 
+                  onClick={() => setSelectedMonthStart(month)} 
+                  className={`flex flex-col items-center justify-center min-w-[100px] p-3 rounded-xl transition-all ${
+                    isSelected ? 'bg-primary text-white shadow-md' : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  <span className="text-[10px] uppercase font-bold">{format(month, 'yyyy')}</span>
+                  <span className="text-xs font-bold">{format(month, 'MMMM')}</span>
+                </button>
+              );
+            })}
           </div>
           {renderTable(currentData.monthly, `Analysis for ${format(selectedMonthStart, 'MMMM yyyy')}`, format(selectedMonthStart, 'MMMM yyyy'))}
         </TabsContent>
         
-        <TabsContent value="custom" className="mt-10 space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <div className="bg-white p-2 rounded-[2.5rem] shadow-sm border border-primary/10">
+        <TabsContent value="custom" className="space-y-6">
+          <div className="bg-white p-3 rounded-xl border">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="ghost" className="w-full justify-between px-8 text-primary font-black h-[72px] rounded-[2.2rem] hover:bg-primary/5 transition-all group">
-                  <div className="flex items-center">
-                    <Calendar className="mr-4 h-6 w-6 text-primary/60 group-hover:text-primary transition-colors" />
-                    <span className="text-lg tracking-tight">{format(customRange.from, "MMM dd")} - {format(customRange.to, "MMM dd, yyyy")}</span>
-                  </div>
-                  <ChevronDown className="h-5 w-5 opacity-40 group-hover:opacity-100 transition-opacity" />
+                <Button variant="ghost" className="w-full justify-start text-left font-normal">
+                  <Calendar className="mr-2 h-4 w-4" />
+                  {format(customRange.from, "LLL dd, y")} - {format(customRange.to, "LLL dd, y")}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden" align="center">
+              <PopoverContent className="w-auto p-0" align="start">
                 <CalendarPicker mode="range" selected={{ from: customRange.from, to: customRange.to }} onSelect={(r: any) => r?.from && setCustomRange({ from: r.from, to: r.to || r.from })} />
               </PopoverContent>
             </Popover>
