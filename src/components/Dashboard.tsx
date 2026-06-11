@@ -135,13 +135,8 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       <section>
         <Card className="border-none bg-accent/10 shadow-none overflow-hidden">
           <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-accent font-headline font-bold text-lg">Today's Local Summary</h3>
-              <div className="flex items-center bg-accent/20 px-3 py-1 rounded-full">
-                <TrendingUp className="w-4 h-4 text-accent mr-2" />
-                <span className="text-xs font-black text-accent tracking-tighter">Grand Total: ₹{grandTotal.toFixed(2)}</span>
-              </div>
-            </div>
+            <h3 className="text-accent font-headline font-bold text-lg mb-4">Today's Summary</h3>
+            
             <div className="grid grid-cols-2 gap-4">
               {Object.entries(productTotals).map(([type, data]) => (
                 <div key={type} className="bg-white px-4 py-3 rounded-xl shadow-sm border border-accent/5">
@@ -151,10 +146,19 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                 </div>
               ))}
             </div>
+
+            <div className="mt-6 pt-4 border-t border-accent/10 flex justify-between items-center">
+              <div className="flex items-center">
+                <div className="p-2 rounded-lg bg-accent/10 mr-3">
+                  <TrendingUp className="w-5 h-5 text-accent" />
+                </div>
+                <span className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Grand Total</span>
+              </div>
+              <span className="text-2xl font-black text-accent tracking-tighter">₹{grandTotal.toFixed(2)}</span>
+            </div>
           </CardContent>
         </Card>
       </section>
     </div>
   );
 }
-
