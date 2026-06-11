@@ -1,8 +1,8 @@
 "use client"
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, addWeeks, isSameDay } from 'date-fns';
-import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
+import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { storage, Member, Transaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -24,8 +24,9 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   
-  // Weekly Scroller State
+  // Scroller States
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const [selectedMonthStart, setSelectedMonthStart] = useState(() => startOfMonth(new Date()));
   
   const [customRange, setCustomRange] = useState<{from: Date, to: Date}>({
     from: subDays(new Date(), 7),
@@ -74,15 +75,26 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
     return getAggregatedData(start, end);
   }, [members, transactions, selectedWeekStart]);
 
-  const monthlyData = useMemo(() => getAggregatedData(startOfMonth(new Date()), endOfMonth(new Date())), [members, transactions]);
+  const monthlyData = useMemo(() => {
+    const start = selectedMonthStart;
+    const end = endOfMonth(selectedMonthStart);
+    return getAggregatedData(start, end);
+  }, [members, transactions, selectedMonthStart]);
+
   const customData = useMemo(() => getAggregatedData(customRange.from, customRange.to), [members, transactions, customRange]);
 
-  // Generate week ranges for scroller
+  // Generate ranges for scrollers
   const weekRanges = useMemo(() => {
     return Array.from({ length: 8 }, (_, i) => {
       const start = startOfWeek(subWeeks(new Date(), i), { weekStartsOn: 1 });
       const end = endOfWeek(start, { weekStartsOn: 1 });
       return { start, end };
+    });
+  }, []);
+
+  const monthRanges = useMemo(() => {
+    return Array.from({ length: 12 }, (_, i) => {
+      return startOfMonth(subMonths(new Date(), i));
     });
   }, []);
 
@@ -256,7 +268,30 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
           {renderTable(weeklyData, `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`)}
         </TabsContent>
 
-        <TabsContent value="monthly" className="mt-8">{renderTable(monthlyData, format(new Date(), 'MMMM yyyy'))}</TabsContent>
+        <TabsContent value="monthly" className="mt-8 space-y-6">
+          <div className="bg-primary/5 p-3 rounded-[2rem] overflow-hidden">
+            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar scroll-smooth">
+              {monthRanges.map((monthStart) => {
+                const isSelected = isSameMonth(monthStart, selectedMonthStart);
+                return (
+                  <button
+                    key={monthStart.toISOString()}
+                    onClick={() => setSelectedMonthStart(monthStart)}
+                    className={`flex flex-col items-center justify-center min-w-[140px] py-4 px-3 rounded-2xl transition-all duration-300 ${
+                      isSelected ? 'bg-white text-primary shadow-lg scale-105' : 'text-primary/60 hover:bg-white/50'
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(monthStart, 'yyyy')}</span>
+                    <span className="text-sm font-bold whitespace-nowrap">
+                      {format(monthStart, 'MMMM')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {renderTable(monthlyData, format(selectedMonthStart, 'MMMM yyyy'))}
+        </TabsContent>
         
         <TabsContent value="custom" className="mt-8 space-y-6">
           <div className="bg-primary/5 p-4 rounded-3xl border border-primary/10">
