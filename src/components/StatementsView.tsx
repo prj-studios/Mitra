@@ -1,9 +1,9 @@
 
 "use client"
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, MessageSquare, UserPlus, Share } from 'lucide-react';
+import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, MessageSquare, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson } from 'lucide-react';
 import { storage, Member, Transaction, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,8 +12,16 @@ import { memberAccountSummary } from '@/ai/flows/member-account-summary';
 import { toast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+import { toJpeg } from 'html-to-image';
 
 interface StatementsViewProps {
   onBack?: () => void;
@@ -27,6 +35,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const [aiSummaries, setAiSummaries] = useState<Record<string, string>>({});
   const [loadingAi, setLoadingAi] = useState<string | null>(null);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
   
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [selectedMonthStart, setSelectedMonthStart] = useState(() => startOfMonth(new Date()));
@@ -78,7 +87,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       monthly: getAggregatedData(selectedMonthStart, endOfMonth(selectedMonthStart)),
       custom: getAggregatedData(customRange.from, customRange.to)
     };
-  }, [members, transactions, selectedWeekStart, selectedMonthStart, customRange]);
+  }, [members, transactions, selectedWeekStart, setSelectedMonthStart, customRange]);
 
   const weekRanges = useMemo(() => {
     return Array.from({ length: 8 }, (_, i) => {
@@ -195,11 +204,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
 
   const handleWhatsAppShare = async (memberData: any, periodLabel: string) => {
     if (!memberData.mobile) {
-      toast({ 
-        variant: "destructive", 
-        title: "Mobile Missing", 
-        description: "Please add a mobile number to share statements." 
-      });
+      toast({ variant: "destructive", title: "Mobile Missing", description: "Please add a mobile number." });
       return;
     }
 
@@ -208,7 +213,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     const fileName = `${memberData.name}_Statement_${format(new Date(), 'yyyyMMdd')}.pdf`;
     const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
 
-    // Try to share the file directly using Web Share API if supported
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({
@@ -219,33 +223,63 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
         toast({ title: "Shared", description: "Statement sent successfully." });
         return;
       } catch (err) {
-        // Fallback to manual WhatsApp link if user cancels or it fails
-        console.log('Direct share cancelled or failed, falling back to WhatsApp link.');
+        console.log('Direct share cancelled or failed.');
       }
     }
 
-    // Manual Fallback: Open WhatsApp link and download PDF
     const breakdown = Object.entries(memberData.productSummary)
       .map(([type, stats]: any) => `*${type}:* ${stats.qty.toFixed(2)} units = ₹${stats.amount.toFixed(2)}`)
       .join('\n');
 
     const message = encodeURIComponent(
-      `*Milk Mitra Statement*\n\n` +
-      `Hi ${memberData.name},\n` +
-      `Your statement for *${periodLabel}* is ready.\n\n` +
-      `*Summary:*\n${breakdown}\n\n` +
-      `*Grand Total: ₹${memberData.totalAmount.toFixed(2)}*\n\n` +
-      `Attached PDF follows.`
+      `*Milk Mitra Statement*\n\nHi ${memberData.name},\nYour statement for *${periodLabel}* is ready.\n\n*Summary:*\n${breakdown}\n\n*Grand Total: ₹${memberData.totalAmount.toFixed(2)}*`
     );
 
-    // Download PDF automatically so user can attach it
     doc.save(fileName);
     window.open(`https://wa.me/91${memberData.mobile}?text=${message}`, '_blank');
-    
-    toast({ 
-      title: "PDF Downloaded", 
-      description: "PDF ready! Now you can attach it in the WhatsApp chat that just opened." 
+    toast({ title: "PDF Ready", description: "Opening WhatsApp... please attach the downloaded PDF." });
+  };
+
+  const handleExportExcel = (data: any[], title: string) => {
+    const excelData = data.map(m => {
+      const row: any = { 'Member Name': m.name, 'Total Amount': m.totalAmount, 'Entry Count': m.txCount };
+      Object.entries(m.productSummary).forEach(([type, stats]: any) => {
+        row[`${type} Qty`] = stats.qty.toFixed(2);
+        row[`${type} Amount`] = stats.amount.toFixed(2);
+      });
+      return row;
     });
+
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Report");
+    XLSX.writeFile(workbook, `MilkMitra_${title.replace(/\s/g, '_')}_${format(new Date(), 'yyyyMMdd')}.xlsx`);
+    toast({ title: "Excel Exported", description: "Report downloaded as .xlsx file." });
+  };
+
+  const handleExportScreenshot = async () => {
+    if (!reportRef.current) return;
+    try {
+      const dataUrl = await toJpeg(reportRef.current, { quality: 0.95, backgroundColor: '#F8FAFB' });
+      const link = document.createElement('a');
+      link.download = `MilkMitra_Report_${format(new Date(), 'yyyyMMdd')}.jpeg`;
+      link.href = dataUrl;
+      link.click();
+      toast({ title: "Screenshot Saved", description: "Report saved as JPEG image." });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Export Failed", description: "Could not generate screenshot." });
+    }
+  };
+
+  const handleExportJson = () => {
+    const data = { members, transactions };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `MilkMitra_Export_${format(new Date(), 'yyyyMMdd')}.json`;
+    link.click();
+    toast({ title: "JSON Exported", description: "Full data backup created." });
   };
 
   const generateAiSummary = async (memberData: any) => {
@@ -269,26 +303,28 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     }
   };
 
-  const handleExportJson = () => {
-    const data = { members, transactions };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `MilkMitra_Export_${format(new Date(), 'yyyyMMdd')}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast({ title: "Data Exported", description: "Backup JSON file created." });
-  };
-
   const renderTable = (data: any[], title: string, periodLabel: string) => (
-    <div className="space-y-4">
+    <div className="space-y-4" ref={reportRef}>
       <div className="flex items-center justify-between px-1">
         <h3 className="font-headline font-bold text-primary">{title}</h3>
-        <Button variant="outline" size="sm" className="h-8 rounded-full border-primary/20 text-primary hover:bg-primary/5" onClick={handleExportJson}>
-          <Share2 className="w-3 h-3 mr-2" /> Export JSON
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8 rounded-full border-primary/20 text-primary hover:bg-primary/5">
+              <Download className="w-3 h-3 mr-2" /> Export
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48 rounded-xl">
+            <DropdownMenuItem onClick={() => handleExportExcel(data, title)} className="cursor-pointer">
+              <FileSpreadsheet className="w-4 h-4 mr-2 text-green-600" /> Export Excel
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleExportScreenshot} className="cursor-pointer">
+              <ImageIcon className="w-4 h-4 mr-2 text-blue-600" /> Save as Image
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleExportJson} className="cursor-pointer">
+              <FileJson className="w-4 h-4 mr-2 text-orange-600" /> Download JSON
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div className="bg-white rounded-3xl shadow-sm border border-primary/5 overflow-hidden">
         <Table>
@@ -327,77 +363,34 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                   <TableRow className="bg-primary/[0.02]">
                     <TableCell colSpan={3} className="p-0">
                       <div className="p-6 space-y-4">
-                        <div className="flex flex-col space-y-3 mb-2">
+                        <div className="flex flex-col space-y-3">
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">Statement Options</h4>
                           <div className="flex flex-wrap gap-2">
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              className="h-10 text-[10px] font-black uppercase tracking-tighter rounded-xl border-primary/20 text-primary hover:bg-primary/5 flex-1"
-                              onClick={(e) => { e.stopPropagation(); handleDownloadPdf(m, periodLabel); }}
-                            >
-                              <FileDown className="w-4 h-4 mr-2" /> Download PDF
+                            <Button variant="outline" size="sm" className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase" onClick={() => handleDownloadPdf(m, periodLabel)}>
+                              <FileDown className="w-4 h-4 mr-2" /> PDF
                             </Button>
-                            
-                            {m.mobile ? (
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-10 text-[10px] font-black uppercase tracking-tighter rounded-xl border-green-500/20 text-green-600 hover:bg-green-50 flex-1"
-                                onClick={(e) => { e.stopPropagation(); handleWhatsAppShare(m, periodLabel); }}
-                              >
-                                <MessageSquare className="w-4 h-4 mr-2" /> Share on WhatsApp
-                              </Button>
-                            ) : (
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-10 text-[10px] font-black uppercase tracking-tighter rounded-xl border-dashed border-muted-foreground/20 text-muted-foreground flex-[2] bg-muted/5 hover:bg-primary/5 hover:text-primary transition-colors"
-                                onClick={(e) => { 
-                                  e.stopPropagation(); 
-                                  if (onNavigate) onNavigate('members', undefined, m.id); 
-                                }}
-                              >
-                                <UserPlus className="w-4 h-4 mr-2" /> Add number to send on WhatsApp
-                              </Button>
-                            )}
+                            <Button variant="outline" size="sm" className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase text-green-600 border-green-200" onClick={() => handleWhatsAppShare(m, periodLabel)}>
+                              <MessageSquare className="w-4 h-4 mr-2" /> Share
+                            </Button>
                           </div>
                         </div>
-
-                        <div className="space-y-2 border-t border-primary/5 pt-4">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70 mb-2">Product Breakdown</h4>
+                        <div className="pt-2 border-t border-primary/5">
                           {Object.entries(m.productSummary).map(([type, stats]: any) => (
-                            <div key={type} className="flex justify-between items-center py-2 border-b border-primary/5 last:border-none">
-                              <div className="flex items-center space-x-2">
-                                <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                                <span className="font-bold text-sm">{type}</span>
-                              </div>
-                              <div className="text-right">
-                                <span className="text-xs font-medium text-muted-foreground mr-3">{stats.qty.toFixed(2)} {type === 'Milk' || type === 'Dahi' ? 'L' : 'Kg'}</span>
-                                <span className="font-black text-sm text-accent">₹{stats.amount.toFixed(2)}</span>
-                              </div>
+                            <div key={type} className="flex justify-between py-1.5 text-sm">
+                              <span className="font-bold">{type}</span>
+                              <span className="font-black text-accent">₹{stats.amount.toFixed(2)}</span>
                             </div>
                           ))}
                         </div>
-                        
-                        <div className="pt-2">
-                          {aiSummaries[m.id] ? (
-                            <div className="text-xs bg-accent/5 p-4 rounded-2xl border border-accent/10 flex items-start leading-relaxed shadow-sm">
-                              <Sparkles className="w-4 h-4 mr-3 text-accent shrink-0 mt-0.5" />
-                              <span className="text-foreground font-medium">{aiSummaries[m.id]}</span>
-                            </div>
-                          ) : (
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="h-10 w-full rounded-xl text-primary font-bold hover:bg-primary/10 border border-primary/10"
-                              onClick={(e) => { e.stopPropagation(); generateAiSummary(m); }}
-                              disabled={loadingAi === m.id}
-                            >
-                              <Sparkles className="w-4 h-4 mr-2" /> {loadingAi === m.id ? 'Analyzing...' : 'Generate AI Insights'}
-                            </Button>
-                          )}
-                        </div>
+                        {aiSummaries[m.id] ? (
+                          <div className="p-3 bg-accent/5 rounded-xl border border-accent/10 text-xs font-medium">
+                            <Sparkles className="w-3 h-3 inline mr-1 text-accent" /> {aiSummaries[m.id]}
+                          </div>
+                        ) : (
+                          <Button variant="ghost" size="sm" className="w-full text-xs font-bold text-primary" onClick={() => generateAiSummary(m)} disabled={loadingAi === m.id}>
+                            <Sparkles className="w-3 h-3 mr-2" /> {loadingAi === m.id ? 'Analyzing...' : 'AI Insights'}
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -418,104 +411,62 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
             <ArrowLeft className="w-6 h-6" />
           </Button>
         )}
-        <h2 className="text-2xl font-headline font-bold text-primary">
-          Reports
-        </h2>
+        <h2 className="text-2xl font-headline font-bold text-primary">Reports</h2>
       </div>
 
       <Tabs defaultValue="weekly" className="w-full">
         <TabsList className="grid grid-cols-3 w-full p-1.5 rounded-2xl bg-primary/5 h-14">
-          <TabsTrigger value="weekly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Weekly</TabsTrigger>
-          <TabsTrigger value="monthly" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Monthly</TabsTrigger>
-          <TabsTrigger value="custom" className="rounded-xl font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-primary">Custom</TabsTrigger>
+          <TabsTrigger value="weekly" className="rounded-xl font-bold">Weekly</TabsTrigger>
+          <TabsTrigger value="monthly" className="rounded-xl font-bold">Monthly</TabsTrigger>
+          <TabsTrigger value="custom" className="rounded-xl font-bold">Custom</TabsTrigger>
         </TabsList>
         
         <TabsContent value="weekly" className="mt-8 space-y-6">
           <div className="bg-primary/5 p-3 rounded-[2rem] overflow-hidden">
-            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar scroll-smooth">
+            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar">
               {weekRanges.map((range) => {
                 const isSelected = isSameDay(range.start, selectedWeekStart);
                 return (
-                  <button
-                    key={range.start.toISOString()}
-                    onClick={() => setSelectedWeekStart(range.start)}
-                    className={`flex flex-col items-center justify-center min-w-[140px] py-4 px-3 rounded-2xl transition-all duration-300 ${
-                      isSelected ? 'bg-white text-primary shadow-lg scale-105' : 'text-primary/60 hover:bg-white/50'
-                    }`}
-                  >
-                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(range.start, 'MMM')}</span>
-                    <span className="text-xs font-bold whitespace-nowrap">
-                      {format(range.start, 'd')} - {format(range.end, 'd')}
-                    </span>
-                    <span className="text-[10px] opacity-60 mt-1 font-medium">{format(range.start, 'yyyy')}</span>
+                  <button key={range.start.toISOString()} onClick={() => setSelectedWeekStart(range.start)} className={`flex flex-col items-center justify-center min-w-[140px] py-4 rounded-2xl transition-all ${isSelected ? 'bg-white text-primary shadow-lg scale-105' : 'text-primary/60'}`}>
+                    <span className="text-[10px] font-black uppercase">{format(range.start, 'MMM')}</span>
+                    <span className="text-xs font-bold">{format(range.start, 'd')} - {format(range.end, 'd')}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-          {renderTable(
-            currentData.weekly, 
-            `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`,
-            `${format(selectedWeekStart, 'dd MMM')} to ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'dd MMM yyyy')}`
-          )}
+          {renderTable(currentData.weekly, `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`, "Selected Week")}
         </TabsContent>
 
         <TabsContent value="monthly" className="mt-8 space-y-6">
           <div className="bg-primary/5 p-3 rounded-[2rem] overflow-hidden">
-            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar scroll-smooth">
-              {monthRanges.map((monthStart) => {
-                const isSelected = isSameMonth(monthStart, selectedMonthStart);
+            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar">
+              {monthRanges.map((month) => {
+                const isSelected = isSameMonth(month, selectedMonthStart);
                 return (
-                  <button
-                    key={monthStart.toISOString()}
-                    onClick={() => setSelectedMonthStart(monthStart)}
-                    className={`flex flex-col items-center justify-center min-w-[140px] py-4 px-3 rounded-2xl transition-all duration-300 ${
-                      isSelected ? 'bg-white text-primary shadow-lg scale-105' : 'text-primary/60 hover:bg-white/50'
-                    }`}
-                  >
-                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(monthStart, 'yyyy')}</span>
-                    <span className="text-sm font-bold whitespace-nowrap">
-                      {format(monthStart, 'MMMM')}
-                    </span>
+                  <button key={month.toISOString()} onClick={() => setSelectedMonthStart(month)} className={`flex flex-col items-center justify-center min-w-[120px] py-4 rounded-2xl transition-all ${isSelected ? 'bg-white text-primary shadow-lg' : 'text-primary/60'}`}>
+                    <span className="text-sm font-bold">{format(month, 'MMMM')}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-          {renderTable(
-            currentData.monthly, 
-            format(selectedMonthStart, 'MMMM yyyy'),
-            format(selectedMonthStart, 'MMMM yyyy')
-          )}
+          {renderTable(currentData.monthly, format(selectedMonthStart, 'MMMM yyyy'), format(selectedMonthStart, 'MMMM yyyy'))}
         </TabsContent>
         
         <TabsContent value="custom" className="mt-8 space-y-6">
-          <div className="bg-primary/5 p-4 rounded-3xl border border-primary/10">
-            <h4 className="text-[10px] font-black uppercase tracking-widest text-primary mb-3 px-2">Select Date Range</h4>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-start text-left font-bold h-14 rounded-2xl border-primary/20 bg-white">
-                  <Calendar className="mr-3 h-5 w-5 text-primary" />
-                  {format(customRange.from, "MMM dd, yyyy")} — {format(customRange.to, "MMM dd, yyyy")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0 rounded-3xl shadow-2xl border-none" align="center">
-                <CalendarPicker
-                  mode="range"
-                  selected={{ from: customRange.from, to: customRange.to }}
-                  onSelect={(range: any) => {
-                    if (range?.from) setCustomRange({ from: range.from, to: range.to || range.from });
-                  }}
-                  disabled={{ before: subDays(new Date(), 365), after: new Date() }}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-          {renderTable(
-            currentData.custom, 
-            "Custom Analysis",
-            `${format(customRange.from, 'dd MMM yyyy')} to ${format(customRange.to, 'dd MMM yyyy')}`
-          )}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="w-full justify-start text-left font-bold h-14 rounded-2xl border-primary/20">
+                <Calendar className="mr-3 h-5 w-5 text-primary" />
+                {format(customRange.from, "MMM dd")} - {format(customRange.to, "MMM dd, yyyy")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0 rounded-3xl" align="center">
+              <CalendarPicker mode="range" selected={{ from: customRange.from, to: customRange.to }} onSelect={(r: any) => r?.from && setCustomRange({ from: r.from, to: r.to || r.from })} />
+            </PopoverContent>
+          </Popover>
+          {renderTable(currentData.custom, "Custom Analysis", "Custom Range")}
         </TabsContent>
       </Tabs>
     </div>
