@@ -218,7 +218,7 @@ export function StatementsView({ onBack, activeProfileId }: StatementsViewProps)
             <ArrowLeft className="w-6 h-6" />
           </Button>
         )}
-        <h2 className="text-2xl font-headline font-bold text-foreground">
+        <h2 className="text-2xl font-headline font-bold text-primary">
           Reports
         </h2>
       </div>
