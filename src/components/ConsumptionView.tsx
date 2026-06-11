@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -72,10 +71,21 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
 
   const saveEdit = () => {
     if (!editingMemberId) return;
-    const qty = (Number(editForm.quantityMain) || 0) + (Number(editForm.quantitySub) || 0) / 1000;
+    const qtyMain = Number(editForm.quantityMain) || 0;
+    const qtySub = Number(editForm.quantitySub) || 0;
     const rate = Number(editForm.rate) || 0;
-    const totalAmount = qty * rate;
-    const updatedTx = { ...editForm, rate, totalAmount } as Transaction;
+    
+    // Calculate total amount based on total quantity
+    const totalQty = qtyMain + (qtySub / 1000);
+    const totalAmount = totalQty * rate;
+    
+    const updatedTx = { 
+      ...editForm, 
+      quantityMain: qtyMain,
+      quantitySub: qtySub,
+      rate, 
+      totalAmount 
+    } as Transaction;
     
     const newTxs = [...transactions.filter(t => t.id !== updatedTx.id), updatedTx];
     storage.saveTransactions(activeProfileId, newTxs);
@@ -91,20 +101,20 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   return (
-    <div className="flex flex-col space-y-6">
-      <div className="bg-primary text-white p-4 rounded-b-3xl shadow-lg">
+    <div className="flex flex-col min-h-screen bg-background pb-20">
+      <div className="bg-primary text-white p-4 rounded-b-[2rem] shadow-lg sticky top-0 z-20">
         <div className="flex items-center justify-between mb-4 px-2">
           <div className="flex items-center space-x-2">
             {onBack && (
-              <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-8 w-8" onClick={onBack}>
-                <ArrowLeft className="w-5 h-5" />
+              <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-10 w-10 rounded-full" onClick={onBack}>
+                <ArrowLeft className="w-6 h-6" />
               </Button>
             )}
             <Select 
               value={selectedDate.getMonth().toString()} 
               onValueChange={(v) => setSelectedDate(setMonth(selectedDate, parseInt(v)))}
             >
-              <SelectTrigger className="bg-white/10 border-none text-white h-9 focus:ring-0">
+              <SelectTrigger className="bg-white/10 border-none text-white h-10 focus:ring-0 rounded-xl px-4 min-w-[140px]">
                 <SelectValue>{format(selectedDate, 'MMMM yyyy')}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -115,106 +125,117 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
             </Select>
           </div>
           <div className="flex space-x-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-white" onClick={() => setSelectedDate(subDays(selectedDate, 1))}>
-              <ChevronLeft className="w-5 h-5" />
+            <Button variant="ghost" size="icon" className="h-10 w-10 text-white rounded-full hover:bg-white/10" onClick={() => setSelectedDate(subDays(selectedDate, 1))}>
+              <ChevronLeft className="w-6 h-6" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-white" onClick={() => setSelectedDate(addDays(selectedDate, 1))}>
-              <ChevronRight className="w-5 h-5" />
+            <Button variant="ghost" size="icon" className="h-10 w-10 text-white rounded-full hover:bg-white/10" onClick={() => setSelectedDate(addDays(selectedDate, 1))}>
+              <ChevronRight className="w-6 h-6" />
             </Button>
           </div>
         </div>
         
-        <div className="flex justify-between overflow-x-auto pb-2 px-2 space-x-2 scrollbar-hide">
+        <div className="flex justify-between overflow-x-auto pb-2 px-2 space-x-2 scrollbar-hide no-scrollbar">
           {days.map((day) => {
             const isSelected = isSameDay(day, selectedDate);
             return (
               <button
                 key={day.toISOString()}
                 onClick={() => setSelectedDate(day)}
-                className={`flex flex-col items-center flex-1 min-w-[44px] p-2 rounded-2xl transition-all ${
-                  isSelected ? 'bg-white text-primary shadow-md' : 'text-white/70 hover:bg-white/5'
+                className={`flex flex-col items-center flex-1 min-w-[48px] py-3 px-2 rounded-2xl transition-all duration-300 ${
+                  isSelected ? 'bg-white text-primary shadow-xl scale-110' : 'text-white/60 hover:bg-white/10'
                 }`}
               >
-                <span className="text-[10px] font-bold uppercase">{format(day, 'EEE')}</span>
-                <span className="mt-1 text-sm font-bold">{format(day, 'd')}</span>
+                <span className="text-[10px] font-black uppercase tracking-wider">{format(day, 'EEE')}</span>
+                <span className="mt-1 text-lg font-black">{format(day, 'd')}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="px-4 pb-20">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-headline font-semibold text-foreground">Daily Ledger</h3>
+      <div className="px-4 py-6">
+        <div className="flex items-center justify-between mb-6 px-1">
+          <h3 className="text-xl font-headline font-black text-foreground">{productType} Records</h3>
           {!isEditable(selectedDate) ? (
-            <Badge variant="destructive" className="rounded-full">
-              <Lock className="w-3 h-3 mr-1" /> Locked
+            <Badge variant="destructive" className="rounded-full px-4 py-1.5 shadow-sm border-none">
+              <Lock className="w-3.5 h-3.5 mr-2" /> Locked
             </Badge>
           ) : (
-            <Badge variant="outline" className="border-primary/20 text-primary">Live: {productType}</Badge>
+            <Badge variant="outline" className="rounded-full border-primary/20 text-primary px-4 py-1.5 font-bold">Today's Entry</Badge>
           )}
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-4">
           {members.map((member) => {
             const tx = getTx(member.id);
             const isEditing = editingMemberId === member.id;
             return (
-              <Card key={member.id} className="border-primary/5 shadow-sm">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1 cursor-pointer" onClick={() => !isEditing && isEditable(selectedDate) && handleEdit(member.id)}>
-                      <h4 className="font-headline font-bold">{member.name}</h4>
+              <Card key={member.id} className={`border-none shadow-sm overflow-hidden transition-all duration-300 ${isEditing ? 'ring-2 ring-primary ring-offset-2' : ''}`}>
+                <CardContent className="p-0">
+                  <div className="flex items-center justify-between p-5 cursor-pointer" onClick={() => !isEditing && isEditable(selectedDate) && handleEdit(member.id)}>
+                    <div className="flex-1">
+                      <h4 className="font-headline font-bold text-lg">{member.name}</h4>
                       {!isEditing && (
-                        <p className="text-xs text-muted-foreground">
-                          {tx ? `${tx.quantityMain}${unitMain === 'Liters' ? 'L' : 'Kg'} ${tx.quantitySub}${unitSub} @ ₹${tx.rate}` : 'No records today'}
-                        </p>
+                        <div className="flex items-center mt-1 space-x-3 text-muted-foreground font-medium text-xs">
+                          <span>{tx ? `${tx.quantityMain} ${unitMain}` : `0 ${unitMain}`}</span>
+                          <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                          <span>{tx ? `${tx.quantitySub} ${unitSub}` : `0 ${unitSub}`}</span>
+                          <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                          <span>₹{tx?.rate || prices[productType]} / {unitMain === 'Liters' ? 'L' : 'Kg'}</span>
+                        </div>
                       )}
                     </div>
                     {!isEditing && (
-                      <div className="flex items-center space-x-3">
-                        <p className="text-sm font-bold text-accent">₹{tx?.totalAmount.toFixed(2) || '0.00'}</p>
+                      <div className="flex items-center space-x-4">
+                        <div className="text-right">
+                          <p className="text-lg font-black text-accent">₹{tx?.totalAmount.toFixed(2) || '0.00'}</p>
+                        </div>
                         {isEditable(selectedDate) && (
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleEdit(member.id)}>
+                          <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-primary group-hover:text-white transition-colors">
                             <Edit2 className="w-4 h-4" />
-                          </Button>
+                          </div>
                         )}
                       </div>
                     )}
                   </div>
 
                   {isEditing && (
-                    <div className="mt-4 grid grid-cols-3 gap-2 pt-4 border-t border-dashed">
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitMain}</label>
-                        <Input 
-                          type="number" 
-                          value={editForm.quantityMain} 
-                          onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value) || 0})} 
-                          className="h-9 focus:ring-primary" 
-                        />
+                    <div className="p-5 bg-primary/5 space-y-5 animate-in slide-in-from-top-4 duration-300">
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitMain}</label>
+                          <Input 
+                            type="number" 
+                            value={editForm.quantityMain} 
+                            onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value) || 0})} 
+                            className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitSub}</label>
+                          <Input 
+                            type="number" 
+                            value={editForm.quantitySub} 
+                            onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value) || 0})} 
+                            className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Rate (₹)</label>
+                          <Input 
+                            type="number" 
+                            value={editForm.rate} 
+                            onChange={e => setEditForm({...editForm, rate: parseFloat(e.target.value) || 0})} 
+                            className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                          />
+                        </div>
                       </div>
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase">{unitSub}</label>
-                        <Input 
-                          type="number" 
-                          value={editForm.quantitySub} 
-                          onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value) || 0})} 
-                          className="h-9 focus:ring-primary" 
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase">Rate (₹)</label>
-                        <Input 
-                          type="number" 
-                          value={editForm.rate} 
-                          onChange={e => setEditForm({...editForm, rate: parseFloat(e.target.value) || 0})} 
-                          className="h-9 focus:ring-primary" 
-                        />
-                      </div>
-                      <div className="flex items-end col-span-3 mt-2">
-                        <Button className="w-full h-9 bg-accent hover:bg-accent/90 font-bold" onClick={saveEdit}>
-                          <Check className="w-4 h-4 mr-2" /> Update Entry
+                      <div className="flex space-x-2">
+                        <Button className="flex-1 h-12 bg-accent hover:bg-accent/90 text-white font-bold rounded-xl shadow-lg shadow-accent/20" onClick={saveEdit}>
+                          <Check className="w-5 h-5 mr-2" /> Save Entry
+                        </Button>
+                        <Button variant="outline" className="h-12 rounded-xl border-primary/10 text-muted-foreground font-bold px-6" onClick={() => setEditingMemberId(null)}>
+                          Cancel
                         </Button>
                       </div>
                     </div>
