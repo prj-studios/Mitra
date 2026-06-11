@@ -16,6 +16,7 @@ interface MemberManagementProps {
 
 export function MemberManagement({ onBack, activeProfileId }: MemberManagementProps) {
   const [members, setMembers] = useState<Member[]>([]);
+  const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [newMobile, setNewMobile] = useState('');
   const [newAddress, setNewAddress] = useState('');
@@ -67,6 +68,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
     setNewName('');
     setNewMobile('');
     setNewAddress('');
+    setIsAdding(false); // Close the form after adding
     toast({ title: "Added", description: `${newName} added to list.` });
   };
 
@@ -125,45 +127,63 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
         <h2 className="text-2xl font-headline font-bold">Member List</h2>
       </div>
 
-      <Card className="border-none shadow-sm bg-primary/5 rounded-2xl overflow-hidden">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-bold text-primary uppercase tracking-wider">Add New Member</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="relative">
-            <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input 
-              placeholder="Full Name" 
-              value={newName}
-              onChange={e => setNewName(e.target.value)}
-              className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
-            />
-          </div>
-          <div className="relative">
-            <Phone className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input 
-              placeholder="Mobile Number (10 digits)" 
-              type="text"
-              inputMode="numeric"
-              value={newMobile}
-              onChange={e => handleMobileInputChange(e.target.value)}
-              className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
-            />
-          </div>
-          <div className="relative">
-            <MapPin className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input 
-              placeholder="Address" 
-              value={newAddress}
-              onChange={e => setNewAddress(e.target.value)}
-              className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
-            />
-          </div>
-          <Button onClick={handleAdd} className="w-full bg-primary h-12 rounded-xl font-bold shadow-lg shadow-primary/20">
-            <Plus className="w-5 h-5 mr-2" /> Add Member
-          </Button>
-        </CardContent>
-      </Card>
+      {!isAdding ? (
+        <Button 
+          onClick={() => setIsAdding(true)} 
+          className="w-full h-14 rounded-2xl bg-primary hover:bg-primary/90 text-lg font-bold shadow-lg shadow-primary/20 transition-all active:scale-95"
+        >
+          <Plus className="w-6 h-6 mr-2" /> Add Member
+        </Button>
+      ) : (
+        <Card className="border-none shadow-sm bg-primary/5 rounded-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-sm font-bold text-primary uppercase tracking-wider">New Member Details</CardTitle>
+            <Button variant="ghost" size="icon" onClick={() => setIsAdding(false)} className="h-8 w-8 rounded-full text-muted-foreground hover:text-destructive">
+              <X className="w-4 h-4" />
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3 pt-2">
+            <div className="relative">
+              <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
+              <Input 
+                placeholder="Full Name" 
+                value={newName}
+                onChange={e => setNewName(e.target.value)}
+                className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
+                autoFocus
+              />
+            </div>
+            <div className="relative">
+              <Phone className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
+              <Input 
+                placeholder="Mobile Number (10 digits)" 
+                type="text"
+                inputMode="numeric"
+                value={newMobile}
+                onChange={e => handleMobileInputChange(e.target.value)}
+                className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
+              />
+            </div>
+            <div className="relative">
+              <MapPin className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
+              <Input 
+                placeholder="Address" 
+                value={newAddress}
+                onChange={e => setNewAddress(e.target.value)}
+                className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
+              />
+            </div>
+            <div className="flex space-x-2 pt-2">
+              <Button onClick={handleAdd} className="flex-1 bg-primary h-12 rounded-xl font-bold shadow-lg shadow-primary/20">
+                <Check className="w-5 h-5 mr-2" /> Save Member
+              </Button>
+              <Button variant="outline" onClick={() => setIsAdding(false)} className="h-12 rounded-xl font-bold border-primary/10 text-muted-foreground">
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="space-y-4">
         {members.length === 0 ? (
