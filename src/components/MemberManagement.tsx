@@ -32,6 +32,18 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
       toast({ variant: "destructive", title: "Error", description: "Name is required." });
       return;
     }
+
+    // Validation for mobile number: at least 10 digits
+    const digitsOnly = newMobile.replace(/\D/g, '');
+    if (newMobile && digitsOnly.length < 10) {
+      toast({ 
+        variant: "destructive", 
+        title: "Invalid Mobile", 
+        description: "Mobile number must be at least 10 digits." 
+      });
+      return;
+    }
+
     const newMember: Member = { 
       id: Date.now().toString(), 
       name: newName, 
@@ -55,6 +67,18 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
 
   const handleSaveEdit = () => {
     if (!editingId) return;
+
+    // Validation for edit too
+    const digitsOnly = (editForm.mobile || '').replace(/\D/g, '');
+    if (editForm.mobile && digitsOnly.length < 10) {
+      toast({ 
+        variant: "destructive", 
+        title: "Invalid Mobile", 
+        description: "Mobile number must be at least 10 digits." 
+      });
+      return;
+    }
+
     const updated = members.map(m => m.id === editingId ? { ...m, ...editForm } : m);
     storage.saveMembers(activeProfileId, updated);
     setMembers(updated);
@@ -110,7 +134,8 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
           <div className="relative">
             <Phone className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
             <Input 
-              placeholder="Mobile Number" 
+              placeholder="Mobile Number (10+ digits)" 
+              type="tel"
               value={newMobile}
               onChange={e => setNewMobile(e.target.value)}
               className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
@@ -165,7 +190,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
                 {editingId === m.id ? (
                   <div className="space-y-3">
                     <Input value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} placeholder="Name" className="h-9" />
-                    <Input value={editForm.mobile} onChange={e => setEditForm({...editForm, mobile: e.target.value})} placeholder="Mobile" className="h-9" />
+                    <Input value={editForm.mobile} onChange={e => setEditForm({...editForm, mobile: e.target.value})} placeholder="Mobile" type="tel" className="h-9" />
                     <Input value={editForm.address} onChange={e => setEditForm({...editForm, address: e.target.value})} placeholder="Address" className="h-9" />
                     <div className="flex space-x-2 pt-1">
                       <Button size="sm" className="bg-accent h-8 flex-1" onClick={handleSaveEdit}><Check className="w-4 h-4 mr-1" /> Save</Button>
