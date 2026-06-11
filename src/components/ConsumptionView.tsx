@@ -94,9 +94,9 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     toast({ title: "Saved", description: "Entry updated successfully." });
   };
 
-  const unitMain = productType === 'Milk' || productType === 'Dahi' ? 'Liters' : 'Kg';
-  const unitSub = productType === 'Milk' || productType === 'Dahi' ? 'ml' : 'g';
-  const rateLabel = productType === 'Milk' || productType === 'Dahi' ? 'Rate / Liter' : 'Rate / Kg';
+  const unitMain = productType === 'Milk' ? 'Liter' : 'Kilogram';
+  const unitSub = productType === 'Milk' ? 'ml' : 'g';
+  const rateLabel = productType === 'Milk' ? 'Rate / Liter' : 'Rate / Kg';
   
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -177,11 +177,11 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                       <h4 className="font-headline font-bold text-lg">{member.name}</h4>
                       {!isEditing && (
                         <div className="flex items-center mt-1 space-x-3 text-muted-foreground font-medium text-xs">
-                          <span>{tx ? `${tx.quantityMain} ${unitMain}` : `0 ${unitMain}`}</span>
+                          <span>{tx ? `${tx.quantityMain} ${unitMain === 'Liter' ? 'L' : 'Kg'}` : `0 ${unitMain === 'Liter' ? 'L' : 'Kg'}`}</span>
                           <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                           <span>{tx ? `${tx.quantitySub} ${unitSub}` : `0 ${unitSub}`}</span>
                           <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                          <span>₹{tx?.rate || prices[productType]} / {unitMain === 'Liters' ? 'L' : 'Kg'}</span>
+                          <span>₹{tx?.rate || prices[productType]} / {unitMain === 'Liter' ? 'L' : 'Kg'}</span>
                         </div>
                       )}
                     </div>

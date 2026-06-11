@@ -141,7 +141,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                 {Object.entries(productTotals).map(([type, data]) => (
                   <div key={type} className="bg-muted/30 px-4 py-3 rounded-xl border border-primary/5">
                     <p className="text-[10px] uppercase font-bold text-muted-foreground">{type}</p>
-                    <p className="text-base font-bold text-foreground">{data.qty.toFixed(1)} {type === 'Milk' || type === 'Dahi' ? 'L' : 'Kg'}</p>
+                    <p className="text-base font-bold text-foreground">{data.qty.toFixed(1)} {type === 'Milk' ? 'L' : 'Kg'}</p>
                     <p className="text-[10px] font-bold text-primary">₹{data.amount.toFixed(0)}</p>
                   </div>
                 ))}
@@ -149,7 +149,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             </div>
 
             <div className="relative p-6 bg-gradient-to-r from-primary via-blue-500 to-white flex justify-between items-center overflow-hidden">
-              {/* Decorative Milk Drops */}
               <div className="absolute inset-0 pointer-events-none opacity-20">
                 <Droplets className="absolute top-2 left-10 w-4 h-4 text-white animate-bounce" style={{ animationDuration: '3s' }} />
                 <Droplets className="absolute top-8 left-24 w-6 h-6 text-white animate-bounce" style={{ animationDuration: '4s' }} />
