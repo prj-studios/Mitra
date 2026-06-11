@@ -132,28 +132,46 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       </section>
 
       <section>
-        <Card className="border-none bg-accent/10 shadow-none overflow-hidden">
-          <CardContent className="p-6">
-            <h3 className="text-accent font-headline font-bold text-lg mb-4">Today's Summary</h3>
-            
-            <div className="grid grid-cols-2 gap-4">
-              {Object.entries(productTotals).map(([type, data]) => (
-                <div key={type} className="bg-white px-4 py-3 rounded-xl shadow-sm border border-accent/5">
-                  <p className="text-[10px] uppercase font-bold text-muted-foreground">{type}</p>
-                  <p className="text-base font-bold text-foreground">{data.qty.toFixed(1)} {type === 'Milk' || type === 'Dahi' ? 'L' : 'Kg'}</p>
-                  <p className="text-[10px] font-bold text-accent">₹{data.amount.toFixed(0)}</p>
-                </div>
-              ))}
+        <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
+          <CardContent className="p-0">
+            <div className="p-6 bg-white">
+              <h3 className="text-primary font-headline font-bold text-lg mb-4">Today's Summary</h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                {Object.entries(productTotals).map(([type, data]) => (
+                  <div key={type} className="bg-muted/30 px-4 py-3 rounded-xl border border-primary/5">
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">{type}</p>
+                    <p className="text-base font-bold text-foreground">{data.qty.toFixed(1)} {type === 'Milk' || type === 'Dahi' ? 'L' : 'Kg'}</p>
+                    <p className="text-[10px] font-bold text-primary">₹{data.amount.toFixed(0)}</p>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="mt-6 p-4 bg-accent rounded-2xl flex justify-between items-center shadow-lg shadow-accent/20">
-              <div className="flex items-center">
-                <div className="p-2 rounded-lg bg-white/20 mr-3">
-                  <TrendingUp className="w-5 h-5 text-white" />
-                </div>
-                <span className="text-sm font-bold text-accent-foreground uppercase tracking-wider">Grand Total</span>
+            <div className="relative p-6 bg-gradient-to-r from-primary via-blue-500 to-white flex justify-between items-center overflow-hidden">
+              {/* Decorative Milk Drops */}
+              <div className="absolute inset-0 pointer-events-none opacity-20">
+                <Droplets className="absolute top-2 left-10 w-4 h-4 text-white animate-bounce" style={{ animationDuration: '3s' }} />
+                <Droplets className="absolute top-8 left-24 w-6 h-6 text-white animate-bounce" style={{ animationDuration: '4s' }} />
+                <Droplets className="absolute top-4 right-12 w-5 h-5 text-white animate-bounce" style={{ animationDuration: '3.5s' }} />
+                <Droplets className="absolute bottom-2 left-1/2 w-4 h-4 text-white animate-bounce" style={{ animationDuration: '4.5s' }} />
               </div>
-              <span className="text-2xl font-black text-accent-foreground tracking-tighter">₹{grandTotal.toFixed(2)}</span>
+
+              <div className="flex items-center z-10">
+                <div className="p-2 rounded-lg bg-white/20 mr-3">
+                  <TrendingUp className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <span className="block text-[10px] font-black text-white/80 uppercase tracking-widest">Grand Total</span>
+                  <span className="text-sm font-bold text-white uppercase tracking-tighter">Earnings</span>
+                </div>
+              </div>
+              
+              <div className="text-right z-10">
+                <span className="text-3xl font-black text-primary tracking-tighter filter drop-shadow-sm">
+                  ₹{grandTotal.toFixed(2)}
+                </span>
+              </div>
             </div>
           </CardContent>
         </Card>
