@@ -242,11 +242,9 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const handleExportExcel = (data: any[], title: string) => {
     const rows: any[] = [];
     
-    // Add header info
     rows.push({ 'Report Title': title, 'Export Date': format(new Date(), 'dd-MM-yyyy HH:mm') });
-    rows.push({}); // Empty row
+    rows.push({});
     
-    // Member details header
     rows.push({
       'Member Name': 'Member Name',
       'Mobile': 'Mobile',
@@ -271,19 +269,17 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
           'Amount': t.totalAmount
         });
       });
-      // Add member subtotal
       rows.push({
         'Member Name': `${m.name} - TOTAL`,
         'Amount': m.totalAmount
       });
-      rows.push({}); // Space between members
+      rows.push({});
     });
 
     const worksheet = XLSX.utils.json_to_sheet(rows, { skipHeader: true });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Detailed Ledger");
     
-    // Auto-size columns (approximate)
     const colWidths = [
       { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
       { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 15 }
@@ -297,7 +293,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const handleExportScreenshot = async () => {
     if (!reportRef.current) return;
     try {
-      const dataUrl = await toJpeg(reportRef.current, { quality: 0.95, backgroundColor: '#F8FAFB' });
+      const dataUrl = await toJpeg(reportRef.current, { quality: 0.95, backgroundColor: '#FFFFFF' });
       const link = document.createElement('a');
       link.download = `MilkMitra_Report_${format(new Date(), 'yyyyMMdd')}.jpeg`;
       link.href = dataUrl;
@@ -343,102 +339,128 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const renderTable = (data: any[], title: string, periodLabel: string) => (
     <div className="space-y-4" ref={reportRef}>
       <div className="flex items-center justify-between px-1">
-        <h3 className="font-headline font-bold text-primary">{title}</h3>
+        <h3 className="text-lg font-headline font-bold text-primary">{title}</h3>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8 rounded-full border-primary/20 text-primary hover:bg-primary/5">
-              <Download className="w-3 h-3 mr-2" /> Export
+            <Button variant="outline" size="sm" className="h-9 rounded-xl border-primary/20 text-primary hover:bg-primary/5 font-bold transition-all active:scale-95">
+              <Download className="w-4 h-4 mr-2" /> Export
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48 rounded-xl">
-            <DropdownMenuItem onClick={() => handleExportExcel(data, title)} className="cursor-pointer">
-              <FileSpreadsheet className="w-4 h-4 mr-2 text-green-600" /> Detailed Excel
+          <DropdownMenuContent align="end" className="w-56 rounded-2xl shadow-xl border-primary/10 p-2">
+            <DropdownMenuItem onClick={() => handleExportExcel(data, title)} className="rounded-xl py-3 cursor-pointer">
+              <FileSpreadsheet className="w-4 h-4 mr-3 text-emerald-600" /> <span className="font-medium">Detailed Excel</span>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleExportScreenshot} className="cursor-pointer">
-              <ImageIcon className="w-4 h-4 mr-2 text-blue-600" /> Save as Image
+            <DropdownMenuItem onClick={handleExportScreenshot} className="rounded-xl py-3 cursor-pointer">
+              <ImageIcon className="w-4 h-4 mr-3 text-sky-600" /> <span className="font-medium">Save as Image</span>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleExportJson} className="cursor-pointer">
-              <FileJson className="w-4 h-4 mr-2 text-orange-600" /> Download JSON
+            <DropdownMenuItem onClick={handleExportJson} className="rounded-xl py-3 cursor-pointer">
+              <FileJson className="w-4 h-4 mr-3 text-amber-600" /> <span className="font-medium">Download JSON</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="bg-white rounded-3xl shadow-sm border border-primary/5 overflow-hidden">
+      <div className="bg-white rounded-[2rem] shadow-sm border border-primary/5 overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow className="bg-primary/5 border-none">
-              <TableHead className="font-bold py-4">Member</TableHead>
-              <TableHead className="font-bold text-right py-4">Amount</TableHead>
-              <TableHead className="w-10 py-4"></TableHead>
+            <TableRow className="bg-primary/[0.03] hover:bg-primary/[0.03] border-none">
+              <TableHead className="font-black text-primary uppercase text-[10px] tracking-widest py-5 px-6">Member</TableHead>
+              <TableHead className="font-black text-primary uppercase text-[10px] tracking-widest text-right py-5 px-6">Amount</TableHead>
+              <TableHead className="w-10 py-5"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={3} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={3} className="text-center py-16 text-muted-foreground/60 font-medium italic">
                   No records found for this range.
                 </TableCell>
               </TableRow>
             ) : data.map(m => (
               <React.Fragment key={m.id}>
                 <TableRow 
-                  className="group cursor-pointer hover:bg-primary/5 border-b border-primary/5"
+                  className={`group cursor-pointer hover:bg-primary/[0.01] border-b border-primary/5 transition-colors ${expandedMember === m.id ? 'bg-primary/[0.02]' : ''}`}
                   onClick={() => setExpandedMember(expandedMember === m.id ? null : m.id)}
                 >
-                  <TableCell className="font-medium py-5">
+                  <TableCell className="py-6 px-6">
                     <div className="flex flex-col">
-                      <span className="font-bold">{m.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">{m.txCount} entries</span>
+                      <span className="font-bold text-foreground group-hover:text-primary transition-colors">{m.name}</span>
+                      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-tighter mt-0.5">{m.txCount} total entries</span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-right font-black text-accent text-base">₹{m.totalAmount.toFixed(2)}</TableCell>
-                  <TableCell>
-                    {expandedMember === m.id ? <ChevronUp className="w-5 h-5 text-primary" /> : <ChevronDown className="w-5 h-5 text-muted-foreground/50" />}
+                  <TableCell className="text-right py-6 px-6">
+                    <span className="font-black text-accent text-lg">₹{m.totalAmount.toFixed(2)}</span>
+                  </TableCell>
+                  <TableCell className="px-4">
+                    <div className={`transition-transform duration-300 ${expandedMember === m.id ? 'rotate-180 text-primary' : 'text-muted-foreground/30'}`}>
+                      <ChevronDown className="w-5 h-5" />
+                    </div>
                   </TableCell>
                 </TableRow>
                 {expandedMember === m.id && (
-                  <TableRow className="bg-primary/[0.02]">
+                  <TableRow className="bg-white hover:bg-white">
                     <TableCell colSpan={3} className="p-0">
-                      <div className="p-6 space-y-4">
-                        <div className="flex flex-col space-y-3">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">Statement Options</h4>
-                          <div className="flex flex-wrap gap-2">
-                            <Button variant="outline" size="sm" className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase" onClick={() => handleDownloadPdf(m, periodLabel)}>
-                              <FileDown className="w-4 h-4 mr-2" /> PDF
+                      <div className="p-8 space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
+                        <div className="flex flex-col space-y-4">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-primary/70 px-1">Statement Services</h4>
+                          <div className="grid grid-cols-2 gap-3">
+                            <Button variant="outline" className="h-14 rounded-2xl bg-white border-primary/10 text-primary font-bold shadow-sm hover:border-primary/30 transition-all" onClick={() => handleDownloadPdf(m, periodLabel)}>
+                              <FileDown className="w-5 h-5 mr-3" /> <span className="text-sm">Download PDF</span>
                             </Button>
                             {m.mobile ? (
-                              <Button variant="outline" size="sm" className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase text-green-600 border-green-200" onClick={() => handleWhatsAppShare(m, periodLabel)}>
-                                <MessageSquare className="w-4 h-4 mr-2" /> Share
+                              <Button variant="outline" className="h-14 rounded-2xl bg-emerald-50/30 border-emerald-100 text-emerald-700 font-bold shadow-sm hover:bg-emerald-50 transition-all" onClick={() => handleWhatsAppShare(m, periodLabel)}>
+                                <MessageSquare className="w-5 h-5 mr-3" /> <span className="text-sm">Send WhatsApp</span>
                               </Button>
                             ) : (
                               <Button 
                                 variant="outline" 
-                                size="sm" 
-                                className="h-10 rounded-xl flex-1 text-[10px] font-black uppercase text-orange-600 border-orange-200"
+                                className="h-14 rounded-2xl bg-amber-50/30 border-amber-100 text-amber-700 font-bold shadow-sm hover:bg-amber-50 transition-all"
                                 onClick={() => onNavigate?.('members', undefined, m.id)}
                               >
-                                <UserPlus className="w-4 h-4 mr-2" /> Add Number
+                                <UserPlus className="w-5 h-5 mr-3" /> <span className="text-sm">Add Mobile No.</span>
                               </Button>
                             )}
                           </div>
                         </div>
-                        <div className="pt-2 border-t border-primary/5">
-                          {Object.entries(m.productSummary).map(([type, stats]: any) => (
-                            <div key={type} className="flex justify-between py-1.5 text-sm">
-                              <span className="font-bold">{type}</span>
-                              <span className="font-black text-accent">₹{stats.amount.toFixed(2)}</span>
-                            </div>
-                          ))}
-                        </div>
-                        {aiSummaries[m.id] ? (
-                          <div className="p-3 bg-accent/5 rounded-xl border border-accent/10 text-xs font-medium">
-                            <Sparkles className="w-3 h-3 inline mr-1 text-accent" /> {aiSummaries[m.id]}
+                        
+                        <div className="p-6 bg-primary/[0.02] rounded-3xl border border-primary/5">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-primary/70 mb-4">Breakdown by Product</h4>
+                          <div className="space-y-3">
+                            {Object.entries(m.productSummary).map(([type, stats]: any) => (
+                              <div key={type} className="flex justify-between items-center group/item">
+                                <span className="font-bold text-muted-foreground group-hover/item:text-foreground transition-colors">{type}</span>
+                                <div className="flex items-center space-x-3">
+                                  <span className="text-[10px] font-bold text-muted-foreground/60">{stats.qty.toFixed(1)} units</span>
+                                  <span className="font-black text-accent text-base">₹{stats.amount.toFixed(2)}</span>
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        ) : (
-                          <Button variant="ghost" size="sm" className="w-full text-xs font-bold text-primary" onClick={() => generateAiSummary(m)} disabled={loadingAi === m.id}>
-                            <Sparkles className="w-3 h-3 mr-2" /> {loadingAi === m.id ? 'Analyzing...' : 'AI Insights'}
-                          </Button>
-                        )}
+                        </div>
+
+                        <div className="relative overflow-hidden p-6 bg-gradient-to-br from-primary/5 to-transparent rounded-3xl border border-primary/10">
+                          <div className="flex items-center justify-between relative z-10">
+                            <div className="flex items-center">
+                              <Sparkles className="w-5 h-5 mr-3 text-primary animate-pulse" />
+                              <h4 className="text-sm font-bold text-primary">AI Account Summary</h4>
+                            </div>
+                            {!aiSummaries[m.id] && (
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-8 text-[10px] font-black uppercase tracking-wider text-primary hover:bg-primary/10" 
+                                onClick={() => generateAiSummary(m)} 
+                                disabled={loadingAi === m.id}
+                              >
+                                {loadingAi === m.id ? 'Processing...' : 'Generate Now'}
+                              </Button>
+                            )}
+                          </div>
+                          {aiSummaries[m.id] && (
+                            <p className="mt-3 text-xs leading-relaxed font-medium text-primary/80 relative z-10">
+                              {aiSummaries[m.id]}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -452,69 +474,90 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   );
 
   return (
-    <div className="px-4 py-6 pb-24 space-y-6">
-      <div className="flex items-center space-x-2">
+    <div className="px-4 py-8 pb-32 space-y-8 bg-background">
+      <div className="flex items-center space-x-3">
         {onBack && (
-          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 h-10 w-10 rounded-full" onClick={onBack}>
+          <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 h-12 w-12 rounded-2xl shadow-sm border border-primary/5" onClick={onBack}>
             <ArrowLeft className="w-6 h-6" />
           </Button>
         )}
-        <h2 className="text-2xl font-headline font-bold text-primary">Reports</h2>
+        <div>
+          <h2 className="text-3xl font-headline font-black text-primary tracking-tight">Reports</h2>
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Financial Analysis</p>
+        </div>
       </div>
 
       <Tabs defaultValue="weekly" className="w-full">
-        <TabsList className="grid grid-cols-3 w-full p-1.5 rounded-2xl bg-primary/5 h-14">
-          <TabsTrigger value="weekly" className="rounded-xl font-bold">Weekly</TabsTrigger>
-          <TabsTrigger value="monthly" className="rounded-xl font-bold">Monthly</TabsTrigger>
-          <TabsTrigger value="custom" className="rounded-xl font-bold">Custom</TabsTrigger>
+        <TabsList className="grid grid-cols-3 w-full p-1.5 rounded-3xl bg-primary/5 border border-primary/10 h-[72px]">
+          <TabsTrigger value="weekly" className="rounded-2xl font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-xl transition-all h-full">Weekly</TabsTrigger>
+          <TabsTrigger value="monthly" className="rounded-2xl font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-xl transition-all h-full">Monthly</TabsTrigger>
+          <TabsTrigger value="custom" className="rounded-2xl font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-xl transition-all h-full">Custom Range</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="weekly" className="mt-8 space-y-6">
-          <div className="bg-primary/5 p-3 rounded-[2rem] overflow-hidden">
-            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar">
+        <TabsContent value="weekly" className="mt-10 space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="bg-primary/5 p-4 rounded-[3rem] border border-primary/5">
+            <div className="flex space-x-3 overflow-x-auto pb-2 px-1 no-scrollbar scroll-smooth">
               {weekRanges.map((range) => {
                 const isSelected = isSameDay(range.start, selectedWeekStart);
                 return (
-                  <button key={range.start.toISOString()} onClick={() => setSelectedWeekStart(range.start)} className={`flex flex-col items-center justify-center min-w-[140px] py-4 rounded-2xl transition-all ${isSelected ? 'bg-white text-primary shadow-lg scale-105' : 'text-primary/60'}`}>
-                    <span className="text-[10px] font-black uppercase">{format(range.start, 'MMM')}</span>
-                    <span className="text-xs font-bold">{format(range.start, 'd')} - {format(range.end, 'd')}</span>
+                  <button 
+                    key={range.start.toISOString()} 
+                    onClick={() => setSelectedWeekStart(range.start)} 
+                    className={`flex flex-col items-center justify-center min-w-[150px] py-6 rounded-[2rem] transition-all duration-300 ${
+                      isSelected ? 'bg-white text-primary shadow-2xl scale-105 ring-2 ring-primary/5' : 'text-primary/40 hover:bg-white/50'
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(range.start, 'MMM')}</span>
+                    <span className="text-sm font-black tracking-tight">{format(range.start, 'd')} - {format(range.end, 'd')}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-          {renderTable(currentData.weekly, `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`, "Selected Week")}
+          {renderTable(currentData.weekly, `Statement for ${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM')}`, "Selected Week")}
         </TabsContent>
 
-        <TabsContent value="monthly" className="mt-8 space-y-6">
-          <div className="bg-primary/5 p-3 rounded-[2rem] overflow-hidden">
-            <div className="flex space-x-2 overflow-x-auto pb-1 px-1 no-scrollbar">
+        <TabsContent value="monthly" className="mt-10 space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="bg-primary/5 p-4 rounded-[3rem] border border-primary/5">
+            <div className="flex space-x-3 overflow-x-auto pb-2 px-1 no-scrollbar scroll-smooth">
               {monthRanges.map((month) => {
                 const isSelected = isSameMonth(month, selectedMonthStart);
                 return (
-                  <button key={month.toISOString()} onClick={() => setSelectedMonthStart(month)} className={`flex flex-col items-center justify-center min-w-[120px] py-4 rounded-2xl transition-all ${isSelected ? 'bg-white text-primary shadow-lg' : 'text-primary/60'}`}>
-                    <span className="text-sm font-bold">{format(month, 'MMMM')}</span>
+                  <button 
+                    key={month.toISOString()} 
+                    onClick={() => setSelectedMonthStart(month)} 
+                    className={`flex flex-col items-center justify-center min-w-[140px] py-6 rounded-[2rem] transition-all duration-300 ${
+                      isSelected ? 'bg-white text-primary shadow-2xl scale-105 ring-2 ring-primary/5' : 'text-primary/40 hover:bg-white/50'
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase tracking-widest mb-1">{format(month, 'yyyy')}</span>
+                    <span className="text-sm font-black tracking-tight">{format(month, 'MMMM')}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-          {renderTable(currentData.monthly, format(selectedMonthStart, 'MMMM yyyy'), format(selectedMonthStart, 'MMMM yyyy'))}
+          {renderTable(currentData.monthly, `Analysis for ${format(selectedMonthStart, 'MMMM yyyy')}`, format(selectedMonthStart, 'MMMM yyyy'))}
         </TabsContent>
         
-        <TabsContent value="custom" className="mt-8 space-y-6">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className="w-full justify-start text-left font-bold h-14 rounded-2xl border-primary/20">
-                <Calendar className="mr-3 h-5 w-5 text-primary" />
-                {format(customRange.from, "MMM dd")} - {format(customRange.to, "MMM dd, yyyy")}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0 rounded-3xl" align="center">
-              <CalendarPicker mode="range" selected={{ from: customRange.from, to: customRange.to }} onSelect={(r: any) => r?.from && setCustomRange({ from: r.from, to: r.to || r.from })} />
-            </PopoverContent>
-          </Popover>
-          {renderTable(currentData.custom, "Custom Analysis", "Custom Range")}
+        <TabsContent value="custom" className="mt-10 space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="bg-white p-2 rounded-[2.5rem] shadow-sm border border-primary/10">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" className="w-full justify-between px-8 text-primary font-black h-[72px] rounded-[2.2rem] hover:bg-primary/5 transition-all group">
+                  <div className="flex items-center">
+                    <Calendar className="mr-4 h-6 w-6 text-primary/60 group-hover:text-primary transition-colors" />
+                    <span className="text-lg tracking-tight">{format(customRange.from, "MMM dd")} - {format(customRange.to, "MMM dd, yyyy")}</span>
+                  </div>
+                  <ChevronDown className="h-5 w-5 opacity-40 group-hover:opacity-100 transition-opacity" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden" align="center">
+                <CalendarPicker mode="range" selected={{ from: customRange.from, to: customRange.to }} onSelect={(r: any) => r?.from && setCustomRange({ from: r.from, to: r.to || r.from })} />
+              </PopoverContent>
+            </Popover>
+          </div>
+          {renderTable(currentData.custom, "Custom Period Analysis", "Custom Range")}
         </TabsContent>
       </Tabs>
     </div>
