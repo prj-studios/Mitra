@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -120,7 +121,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     const pageWidth = doc.internal.pageSize.getWidth();
 
     doc.setFontSize(22);
-    doc.setTextColor(23, 109, 186); 
+    doc.setTextColor(23, 109, 186); // Deep Cobalt
     doc.text('Milk Mitra Statement', pageWidth / 2, 20, { align: 'center' });
     
     doc.setFontSize(12);
@@ -160,8 +161,8 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       doc.text(`${type} Summary`, 20, currentY);
       currentY += 5;
 
-      const unit = type === 'Milk' ? 'Liter' : 'Kg';
-      const subUnit = type === 'Milk' ? 'ml' : 'g';
+      const unit = type === 'Milk' ? 'Liter' : 'Kilogram';
+      const subUnit = type === 'Milk' ? 'Milliliter' : 'Gram';
 
       const tableData = txs.map(t => [
         format(new Date(t.date), 'dd MMM yyyy'),
@@ -196,7 +197,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     doc.setDrawColor(200);
     doc.line(20, currentY - 5, pageWidth - 20, currentY - 5);
     doc.setFontSize(16);
-    doc.setTextColor(76, 176, 114); 
+    doc.setTextColor(76, 176, 114); // Fresh Grass Green
     doc.text(`Grand Total Amount: Rs. ${memberData.totalAmount.toFixed(2)}`, pageWidth - 20, currentY + 10, { align: 'right' });
 
     doc.setFontSize(10);
@@ -223,6 +224,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     const fileName = `${memberData.name}_Statement_${format(new Date(), 'yyyyMMdd')}.pdf`;
     const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
 
+    // Try sharing the file directly if browser supports it
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({
@@ -236,9 +238,10 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       }
     }
 
+    // Fallback: Text message + auto download
     const breakdown = Object.entries(memberData.productSummary)
       .map(([type, stats]: any) => {
-        const unit = type === 'Milk' ? 'Liter' : 'Kg';
+        const unit = type === 'Milk' ? 'Liter' : 'Kilogram';
         return `*${type}:* ${stats.qty.toFixed(2)} ${unit} = ₹${stats.amount.toFixed(2)}`;
       })
       .join('\n');
@@ -334,7 +337,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="rounded-xl border-primary/20 text-primary h-10 px-4 bg-white/50 backdrop-blur-sm">
+            <Button variant="outline" size="sm" className="rounded-xl border-primary/20 text-primary h-10 px-4 bg-white/50 backdrop-blur-sm transition-all hover:scale-105 active:scale-95">
               <Download className="w-4 h-4 mr-2" /> Export
             </Button>
           </DropdownMenuTrigger>
@@ -404,7 +407,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                   
                   <div className="grid grid-cols-2 gap-3 mb-6">
                     <Button 
-                      className="bg-primary hover:bg-primary/90 text-white rounded-2xl h-14 font-black shadow-lg shadow-primary/20"
+                      className="bg-primary hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] transition-all text-white rounded-2xl h-14 font-black shadow-lg shadow-primary/20 hover:shadow-primary/40"
                       onClick={() => handleDownloadPdf(m, periodLabel)}
                     >
                       <FileDown className="w-5 h-5 mr-2" /> PDF Statement
@@ -412,7 +415,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                     {m.mobile ? (
                       <Button 
                         variant="outline" 
-                        className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-2xl h-14 font-black shadow-lg shadow-emerald-500/10" 
+                        className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:scale-[1.02] active:scale-[0.98] transition-all rounded-2xl h-14 font-black shadow-lg shadow-emerald-500/10" 
                         onClick={() => handleWhatsAppShare(m, periodLabel)}
                       >
                         <WhatsAppIcon className="w-5 h-5 mr-2" /> Share
@@ -420,7 +423,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                     ) : (
                       <Button 
                         variant="outline" 
-                        className="border-amber-200 text-amber-700 rounded-2xl h-14 font-black" 
+                        className="border-amber-200 text-amber-700 rounded-2xl h-14 font-black transition-all hover:bg-amber-50" 
                         onClick={() => onNavigate?.('members', undefined, m.id)}
                       >
                         <UserPlus className="w-5 h-5 mr-2" /> Add Number
@@ -436,7 +439,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                           <div>
                             <p className="text-sm font-black text-foreground">{type}</p>
                             <p className="text-xs text-muted-foreground font-bold">
-                              {stats.qty.toFixed(2)} {type === 'Milk' ? 'Liter' : 'Kg'} consumed
+                              {stats.qty.toFixed(2)} {type === 'Milk' ? 'Liter' : 'Kilogram'} consumed
                             </p>
                           </div>
                           <div className="text-right">
