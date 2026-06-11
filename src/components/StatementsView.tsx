@@ -3,7 +3,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Share2, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, MessageSquare, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson } from 'lucide-react';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, MessageSquare, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson } from 'lucide-react';
 import { storage, Member, Transaction, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -398,11 +398,16 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                     <TableCell colSpan={3} className="p-4">
                       <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-2">
-                          <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(m, periodLabel)}>
+                          <Button 
+                            variant="default" 
+                            size="sm" 
+                            className="bg-primary hover:bg-primary/90 text-white"
+                            onClick={() => handleDownloadPdf(m, periodLabel)}
+                          >
                             <FileDown className="w-4 h-4 mr-2" /> PDF
                           </Button>
                           {m.mobile ? (
-                            <Button variant="outline" size="sm" className="border-emerald-200 text-emerald-700" onClick={() => handleWhatsAppShare(m, periodLabel)}>
+                            <Button variant="outline" size="sm" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50" onClick={() => handleWhatsAppShare(m, periodLabel)}>
                               <MessageSquare className="w-4 h-4 mr-2" /> WhatsApp
                             </Button>
                           ) : (
