@@ -2,6 +2,8 @@ export interface Member {
   id: string;
   name: string;
   displayOrder: number;
+  mobile?: string;
+  address?: string;
 }
 
 export type ProductType = 'Milk' | 'Paneer' | 'Ghee' | 'Dahi';

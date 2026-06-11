@@ -1,12 +1,11 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Check, ArrowLeft, ChevronUp, ChevronDown } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, ArrowLeft, ChevronUp, ChevronDown, Phone, MapPin, User, X } from 'lucide-react';
 import { storage, Member } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -18,34 +17,49 @@ interface MemberManagementProps {
 export function MemberManagement({ onBack, activeProfileId }: MemberManagementProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [newName, setNewName] = useState('');
+  const [newMobile, setNewMobile] = useState('');
+  const [newAddress, setNewAddress] = useState('');
+  
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState('');
+  const [editForm, setEditForm] = useState<Partial<Member>>({});
 
   useEffect(() => {
     setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
   }, [activeProfileId]);
 
   const handleAdd = () => {
-    if (!newName.trim()) return;
+    if (!newName.trim()) {
+      toast({ variant: "destructive", title: "Error", description: "Name is required." });
+      return;
+    }
     const newMember: Member = { 
       id: Date.now().toString(), 
       name: newName, 
+      mobile: newMobile,
+      address: newAddress,
       displayOrder: members.length 
     };
     const updated = [...members, newMember];
     storage.saveMembers(activeProfileId, updated);
     setMembers(updated);
     setNewName('');
+    setNewMobile('');
+    setNewAddress('');
     toast({ title: "Added", description: `${newName} added to list.` });
+  };
+
+  const handleStartEdit = (m: Member) => {
+    setEditingId(m.id);
+    setEditForm({ name: m.name, mobile: m.mobile, address: m.address });
   };
 
   const handleSaveEdit = () => {
     if (!editingId) return;
-    const updated = members.map(m => m.id === editingId ? { ...m, name: editName } : m);
+    const updated = members.map(m => m.id === editingId ? { ...m, ...editForm } : m);
     storage.saveMembers(activeProfileId, updated);
     setMembers(updated);
     setEditingId(null);
-    toast({ title: "Updated", description: "Member name saved." });
+    toast({ title: "Updated", description: "Member details saved." });
   };
 
   const handleDelete = (id: string) => {
@@ -69,7 +83,7 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
   };
 
   return (
-    <div className="px-4 py-6 space-y-6">
+    <div className="px-4 py-6 space-y-6 pb-24">
       <div className="flex items-center space-x-2">
         {onBack && (
           <Button variant="ghost" size="icon" className="text-primary h-10 w-10 rounded-full" onClick={onBack}>
@@ -79,23 +93,51 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
         <h2 className="text-2xl font-headline font-bold">Member List</h2>
       </div>
 
-      <div className="flex space-x-2 bg-white p-2 rounded-2xl shadow-sm border border-primary/5">
-        <Input 
-          placeholder="New member name..." 
-          value={newName}
-          onChange={e => setNewName(e.target.value)}
-          className="border-none focus-visible:ring-0"
-        />
-        <Button onClick={handleAdd} className="bg-primary h-10 w-10 p-0 rounded-xl">
-          <Plus className="w-5 h-5" />
-        </Button>
-      </div>
+      <Card className="border-none shadow-sm bg-primary/5 rounded-2xl overflow-hidden">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-bold text-primary uppercase tracking-wider">Add New Member</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="relative">
+            <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
+            <Input 
+              placeholder="Full Name" 
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
+            />
+          </div>
+          <div className="relative">
+            <Phone className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
+            <Input 
+              placeholder="Mobile Number" 
+              value={newMobile}
+              onChange={e => setNewMobile(e.target.value)}
+              className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
+            />
+          </div>
+          <div className="relative">
+            <MapPin className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
+            <Input 
+              placeholder="Address" 
+              value={newAddress}
+              onChange={e => setNewAddress(e.target.value)}
+              className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
+            />
+          </div>
+          <Button onClick={handleAdd} className="w-full bg-primary h-12 rounded-xl font-bold shadow-lg shadow-primary/20">
+            <Plus className="w-5 h-5 mr-2" /> Add Member
+          </Button>
+        </CardContent>
+      </Card>
 
-      <div className="space-y-3">
-        {members.map((m, idx) => (
+      <div className="space-y-4">
+        {members.length === 0 ? (
+          <p className="text-center text-muted-foreground py-12">No members found. Add your first member above.</p>
+        ) : members.map((m, idx) => (
           <Card key={m.id} className="border-none shadow-sm bg-white overflow-hidden">
             <CardContent className="p-0 flex items-stretch">
-              <div className="w-12 bg-primary/5 flex flex-col items-center justify-center border-r border-primary/10">
+              <div className="w-10 bg-primary/5 flex flex-col items-center justify-center border-r border-primary/10">
                 <button 
                   onClick={() => moveMember(m.id, 'up')}
                   disabled={idx === 0}
@@ -104,9 +146,9 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
                     idx === 0 ? "opacity-20 cursor-not-allowed" : "text-primary hover:bg-primary/10"
                   )}
                 >
-                  <ChevronUp className="w-5 h-5" />
+                  <ChevronUp className="w-4 h-4" />
                 </button>
-                <div className="h-px w-6 bg-primary/20" />
+                <div className="h-px w-4 bg-primary/20" />
                 <button 
                   onClick={() => moveMember(m.id, 'down')}
                   disabled={idx === members.length - 1}
@@ -115,32 +157,46 @@ export function MemberManagement({ onBack, activeProfileId }: MemberManagementPr
                     idx === members.length - 1 ? "opacity-20 cursor-not-allowed" : "text-primary hover:bg-primary/10"
                   )}
                 >
-                  <ChevronDown className="w-5 h-5" />
+                  <ChevronDown className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="flex-1 p-4 flex items-center justify-between">
-                <div className="flex-1">
-                  {editingId === m.id ? (
-                    <Input value={editName} onChange={e => setEditName(e.target.value)} className="h-9 min-w-[140px]" />
-                  ) : (
-                    <span className="font-bold text-sm text-foreground">{m.name}</span>
-                  )}
-                </div>
-                <div className="flex space-x-1">
-                  {editingId === m.id ? (
-                    <Button variant="ghost" size="icon" className="text-accent h-8 w-8" onClick={handleSaveEdit}>
-                      <Check className="w-5 h-5" />
-                    </Button>
-                  ) : (
-                    <Button variant="ghost" size="icon" className="text-primary h-8 w-8" onClick={() => { setEditingId(m.id); setEditName(m.name); }}>
-                      <Edit2 className="w-4 h-4" />
-                    </Button>
-                  )}
-                  <Button variant="ghost" size="icon" className="text-destructive h-8 w-8" onClick={() => handleDelete(m.id)}>
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
+              <div className="flex-1 p-4">
+                {editingId === m.id ? (
+                  <div className="space-y-3">
+                    <Input value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} placeholder="Name" className="h-9" />
+                    <Input value={editForm.mobile} onChange={e => setEditForm({...editForm, mobile: e.target.value})} placeholder="Mobile" className="h-9" />
+                    <Input value={editForm.address} onChange={e => setEditForm({...editForm, address: e.target.value})} placeholder="Address" className="h-9" />
+                    <div className="flex space-x-2 pt-1">
+                      <Button size="sm" className="bg-accent h-8 flex-1" onClick={handleSaveEdit}><Check className="w-4 h-4 mr-1" /> Save</Button>
+                      <Button size="sm" variant="outline" className="h-8 flex-1" onClick={() => setEditingId(null)}><X className="w-4 h-4 mr-1" /> Cancel</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1">
+                      <h4 className="font-bold text-foreground">{m.name}</h4>
+                      {m.mobile && (
+                        <div className="flex items-center text-xs text-muted-foreground">
+                          <Phone className="w-3 h-3 mr-1.5 opacity-70" /> {m.mobile}
+                        </div>
+                      )}
+                      {m.address && (
+                        <div className="flex items-center text-xs text-muted-foreground">
+                          <MapPin className="w-3 h-3 mr-1.5 opacity-70" /> {m.address}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex space-x-1">
+                      <Button variant="ghost" size="icon" className="text-primary h-8 w-8 rounded-lg hover:bg-primary/5" onClick={() => handleStartEdit(m)}>
+                        <Edit2 className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="text-destructive h-8 w-8 rounded-lg hover:bg-destructive/5" onClick={() => handleDelete(m.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
