@@ -1,7 +1,8 @@
+
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2, Download, TrendingUp, IndianRupee } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2, Download, TrendingUp, IndianRupee, MapPin } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
@@ -134,15 +135,20 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
           </Button>
           <div className="grid grid-cols-2 gap-3">
             <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('members')}>
-              <UserPlus className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Members</span>
+              <MapPin className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Member Route</span>
             </Button>
             <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('statements')}>
               <TrendingUp className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Reports</span>
             </Button>
           </div>
-          <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('accounts')}>
-            <UserCircle className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Switch Account</span>
-          </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('accounts')}>
+              <UserCircle className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Accounts</span>
+            </Button>
+            <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('import')}>
+              <Download className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Import Data</span>
+            </Button>
+          </div>
         </div>
       </section>
 
