@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Check, ArrowLeft, ChevronUp, ChevronDown, Phone, MapPin, User, X } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, ArrowLeft, ChevronUp, ChevronDown, Phone, MapPin, User, X, ExternalLink } from 'lucide-react';
 import { storage, Member } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -138,6 +138,12 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
     setMembers(updated);
   };
 
+  const openInGoogleMaps = (address: string) => {
+    if (!address) return;
+    const encodedAddress = encodeURIComponent(address);
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodedAddress}`, '_blank');
+  };
+
   return (
     <div className="px-4 py-6 space-y-6 pb-24">
       <div className="flex items-center space-x-2">
@@ -189,7 +195,7 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
             <div className="relative">
               <MapPin className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
               <Input 
-                placeholder="Address" 
+                placeholder="Address / Location" 
                 value={newAddress}
                 onChange={e => setNewAddress(e.target.value)}
                 className="pl-10 h-10 rounded-xl border-primary/10 bg-white"
@@ -258,24 +264,34 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
                   </div>
                 ) : (
                   <div className="flex items-start justify-between">
-                    <div className="space-y-1">
-                      <h4 className="font-bold text-foreground">{m.name}</h4>
+                    <div className="space-y-2">
+                      <h4 className="font-bold text-foreground text-lg">{m.name}</h4>
+                      
                       {m.mobile && (
-                        <div className="flex items-center text-xs text-muted-foreground">
-                          <Phone className="w-3 h-3 mr-1.5 opacity-70" /> {m.mobile}
-                        </div>
+                        <a 
+                          href={`tel:${m.mobile}`} 
+                          className="flex items-center text-xs text-primary font-bold hover:underline"
+                        >
+                          <Phone className="w-3.5 h-3.5 mr-2 opacity-70" /> {m.mobile}
+                        </a>
                       )}
+                      
                       {m.address && (
-                        <div className="flex items-center text-xs text-muted-foreground">
-                          <MapPin className="w-3 h-3 mr-1.5 opacity-70" /> {m.address}
-                        </div>
+                        <button 
+                          onClick={() => openInGoogleMaps(m.address!)}
+                          className="flex items-center text-xs text-muted-foreground hover:text-primary transition-colors text-left group"
+                        >
+                          <MapPin className="w-3.5 h-3.5 mr-2 opacity-70 group-hover:opacity-100 group-hover:text-primary" /> 
+                          <span className="flex-1 underline decoration-dotted underline-offset-2">{m.address}</span>
+                          <ExternalLink className="w-2.5 h-2.5 ml-1.5 opacity-0 group-hover:opacity-50 transition-opacity" />
+                        </button>
                       )}
                     </div>
                     <div className="flex space-x-1">
-                      <Button variant="ghost" size="icon" className="text-primary h-8 w-8 rounded-lg hover:bg-primary/5" onClick={() => handleStartEdit(m)}>
+                      <Button variant="ghost" size="icon" className="text-primary h-9 w-9 rounded-xl hover:bg-primary/5" onClick={() => handleStartEdit(m)}>
                         <Edit2 className="w-4 h-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="text-destructive h-8 w-8 rounded-lg hover:bg-destructive/5" onClick={() => handleDelete(m.id)}>
+                      <Button variant="ghost" size="icon" className="text-destructive h-9 w-9 rounded-xl hover:bg-destructive/5" onClick={() => handleDelete(m.id)}>
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     </div>
