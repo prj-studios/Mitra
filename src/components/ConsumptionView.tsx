@@ -1,8 +1,9 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X, Calendar as CalendarIcon } from 'lucide-react';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -173,11 +174,32 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
         <div className="flex items-center justify-between mb-6 px-1">
           <h3 className="text-xl font-headline font-black text-foreground">{productType} Records</h3>
           {!isEditable(selectedDate) ? (
-            <Badge variant="destructive" className="rounded-full px-4 py-1.5 shadow-sm border-none">
-              <Lock className="w-3.5 h-3.5 mr-2" /> Locked
-            </Badge>
+            <div className="flex items-center space-x-2">
+              <Badge variant="destructive" className="rounded-full px-4 py-1.5 shadow-sm border-none">
+                <Lock className="w-3.5 h-3.5 mr-2" /> Locked
+              </Badge>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-8 rounded-full border-primary/20 text-primary px-3 text-xs font-bold"
+                onClick={() => setSelectedDate(new Date())}
+              >
+                <CalendarIcon className="w-3 h-3 mr-1" /> Today
+              </Button>
+            </div>
           ) : (
-            <Badge variant="outline" className="rounded-full border-primary/20 text-primary px-4 py-1.5 font-bold">Today's Entry</Badge>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className={`rounded-full px-4 h-8 font-bold transition-all ${
+                isSameDay(selectedDate, new Date()) 
+                  ? 'border-primary bg-primary text-white shadow-md' 
+                  : 'border-primary/20 text-primary hover:bg-primary/5'
+              }`}
+              onClick={() => setSelectedDate(new Date())}
+            >
+              Today's Entry
+            </Button>
           )}
         </div>
 
