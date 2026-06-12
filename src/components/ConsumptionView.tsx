@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree } from 'lucide-react';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -65,14 +67,18 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
       quantityMain: 0,
       quantitySub: 0,
       rate: prices[productType],
-      totalAmount: 0
+      totalAmount: 0,
+      isHoliday: false,
+      holidayReason: ''
     });
   };
 
   const saveEdit = () => {
     if (!editingMemberId) return;
-    const qtyMain = Number(editForm.quantityMain) || 0;
-    const qtySub = Number(editForm.quantitySub) || 0;
+    
+    const isHoliday = !!editForm.isHoliday;
+    const qtyMain = isHoliday ? 0 : (Number(editForm.quantityMain) || 0);
+    const qtySub = isHoliday ? 0 : (Number(editForm.quantitySub) || 0);
     const rate = Number(editForm.rate) || 0;
     
     // Calculate total amount based on total quantity
@@ -81,10 +87,12 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     
     const updatedTx = { 
       ...editForm, 
-      quantityMain: qtyMain,
-      quantitySub: qtySub,
-      rate, 
-      totalAmount 
+      quantityMain: Math.max(0, qtyMain),
+      quantitySub: Math.max(0, qtySub),
+      rate: Math.max(0, rate), 
+      totalAmount,
+      isHoliday,
+      holidayReason: editForm.holidayReason || ''
     } as Transaction;
     
     const newTxs = [...transactions.filter(t => t.id !== updatedTx.id), updatedTx];
@@ -95,10 +103,17 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   };
 
   const unitMain = productType === 'Milk' ? 'Liter' : 'Kilogram';
-  const unitSub = productType === 'Milk' ? 'ml' : 'g';
+  const unitSub = productType === 'Milk' ? 'Milliliter' : 'Gram';
   const rateLabel = productType === 'Milk' ? 'Rate / Liter' : 'Rate / Kg';
   
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  // Helper to handle input change for clearing zero
+  const handleNumericInputChange = (field: string, val: string) => {
+    // Prevent negative numbers and handle empty as 0
+    const numericVal = Math.max(0, parseFloat(val) || 0);
+    setEditForm({ ...editForm, [field]: numericVal });
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-background pb-20">
@@ -176,19 +191,30 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                     <div className="flex-1">
                       <h4 className="font-headline font-bold text-lg">{member.name}</h4>
                       {!isEditing && (
-                        <div className="flex items-center mt-1 space-x-3 text-muted-foreground font-medium text-xs">
-                          <span>{tx ? `${tx.quantityMain} ${unitMain === 'Liter' ? 'L' : 'Kg'}` : `0 ${unitMain === 'Liter' ? 'L' : 'Kg'}`}</span>
-                          <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                          <span>{tx ? `${tx.quantitySub} ${unitSub}` : `0 ${unitSub}`}</span>
-                          <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                          <span>₹{tx?.rate || prices[productType]} / {unitMain === 'Liter' ? 'L' : 'Kg'}</span>
-                        </div>
+                        <>
+                          {tx?.isHoliday ? (
+                            <div className="flex items-center mt-1 space-x-2 text-amber-600 font-bold text-xs">
+                              <Palmtree className="w-3.5 h-3.5" />
+                              <span>Holiday: {tx.holidayReason || 'No Reason'}</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center mt-1 space-x-3 text-muted-foreground font-medium text-xs">
+                              <span>{tx ? `${tx.quantityMain} ${unitMain === 'Liter' ? 'L' : 'Kg'}` : `0 ${unitMain === 'Liter' ? 'L' : 'Kg'}`}</span>
+                              <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                              <span>{tx ? `${tx.quantitySub} ${unitSub === 'Milliliter' ? 'ml' : 'g'}` : `0 ${unitSub === 'Milliliter' ? 'ml' : 'g'}`}</span>
+                              <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                              <span>₹{tx?.rate || prices[productType]} / {unitMain === 'Liter' ? 'L' : 'Kg'}</span>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                     {!isEditing && (
                       <div className="flex items-center space-x-4">
                         <div className="text-right">
-                          <p className="text-lg font-black text-accent">₹{tx?.totalAmount.toFixed(2) || '0.00'}</p>
+                          <p className={`text-lg font-black ${tx?.isHoliday ? 'text-muted-foreground line-through' : 'text-accent'}`}>
+                            ₹{tx?.totalAmount.toFixed(2) || '0.00'}
+                          </p>
                         </div>
                         {isEditable(selectedDate) && (
                           <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-primary group-hover:text-white transition-colors">
@@ -201,35 +227,63 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
 
                   {isEditing && (
                     <div className="p-5 bg-primary/5 space-y-5 animate-in slide-in-from-top-4 duration-300">
-                      <div className="grid grid-cols-3 gap-3">
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitMain}</label>
-                          <Input 
-                            type="number" 
-                            value={editForm.quantityMain} 
-                            onChange={e => setEditForm({...editForm, quantityMain: parseFloat(e.target.value) || 0})} 
-                            className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
-                          />
+                      <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-primary/10 shadow-sm">
+                        <div className="flex items-center space-x-3">
+                          <Palmtree className="w-5 h-5 text-amber-500" />
+                          <Label htmlFor="holiday-toggle" className="font-bold text-sm">Holiday (Skip Day)</Label>
                         </div>
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitSub}</label>
-                          <Input 
-                            type="number" 
-                            value={editForm.quantitySub} 
-                            onChange={e => setEditForm({...editForm, quantitySub: parseFloat(e.target.value) || 0})} 
-                            className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Rate (₹)</label>
-                          <Input 
-                            type="number" 
-                            value={editForm.rate} 
-                            onChange={e => setEditForm({...editForm, rate: parseFloat(e.target.value) || 0})} 
-                            className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
-                          />
-                        </div>
+                        <Switch 
+                          id="holiday-toggle"
+                          checked={editForm.isHoliday} 
+                          onCheckedChange={(checked) => setEditForm({...editForm, isHoliday: checked})}
+                        />
                       </div>
+
+                      {editForm.isHoliday ? (
+                        <div className="space-y-2 animate-in fade-in duration-300">
+                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Holiday Reason</label>
+                          <Input 
+                            placeholder="e.g., Member out of town" 
+                            value={editForm.holidayReason || ''}
+                            onChange={e => setEditForm({...editForm, holidayReason: e.target.value})}
+                            className="h-12 rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm"
+                          />
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-3 animate-in fade-in duration-300">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitMain}</label>
+                            <Input 
+                              type="number" 
+                              value={editForm.quantityMain === 0 ? '' : editForm.quantityMain}
+                              placeholder="0"
+                              onChange={e => handleNumericInputChange('quantityMain', e.target.value)} 
+                              className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitSub}</label>
+                            <Input 
+                              type="number" 
+                              value={editForm.quantitySub === 0 ? '' : editForm.quantitySub}
+                              placeholder="0"
+                              onChange={e => handleNumericInputChange('quantitySub', e.target.value)} 
+                              className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Rate (₹)</label>
+                            <Input 
+                              type="number" 
+                              value={editForm.rate === 0 ? '' : editForm.rate}
+                              placeholder="0"
+                              onChange={e => handleNumericInputChange('rate', e.target.value)} 
+                              className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                            />
+                          </div>
+                        </div>
+                      )}
+
                       <div className="flex space-x-2">
                         <Button className="flex-1 h-12 bg-accent hover:bg-accent/90 text-white font-bold rounded-xl shadow-lg shadow-accent/20" onClick={saveEdit}>
                           <Check className="w-5 h-5 mr-2" /> Save Entry

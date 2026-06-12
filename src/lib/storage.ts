@@ -17,6 +17,8 @@ export interface Transaction {
   quantitySub: number;
   rate: number;
   totalAmount: number;
+  isHoliday?: boolean;
+  holidayReason?: string;
 }
 
 export interface Profile {
