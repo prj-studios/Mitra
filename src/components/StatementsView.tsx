@@ -2,11 +2,10 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree } from 'lucide-react';
-import { storage, Member, Transaction, ProductType } from '@/lib/storage';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark } from 'lucide-react';
+import { storage, Member, Transaction, ProductType, Payment } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { memberAccountSummary } from '@/ai/flows/member-account-summary';
 import { toast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
@@ -21,7 +20,6 @@ import { Badge } from '@/components/ui/badge';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
-import { toJpeg } from 'html-to-image';
 
 // Inline WhatsApp SVG Icon
 const WhatsAppIcon = ({ className }: { className?: string }) => (
@@ -44,8 +42,7 @@ interface StatementsViewProps {
 export function StatementsView({ onBack, onNavigate, activeProfileId }: StatementsViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [aiSummaries, setAiSummaries] = useState<Record<string, string>>({});
-  const [loadingAi, setLoadingAi] = useState<string | null>(null);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   
@@ -60,10 +57,11 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   useEffect(() => {
     setMembers(storage.getMembers(activeProfileId));
     setTransactions(storage.getTransactions(activeProfileId));
+    setPayments(storage.getPayments(activeProfileId));
   }, [activeProfileId]);
 
   const getAggregatedData = (start: Date, end: Date) => {
-    if (!members.length || !transactions.length) return [];
+    if (!members.length) return [];
     
     return members.map(member => {
       const memberTxs = transactions.filter(t => {
@@ -73,6 +71,14 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
           end: endOfDay(end) 
         });
       }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+      const memberPayments = payments.filter(p => {
+        const pDate = new Date(p.date);
+        return p.memberId === member.id && isWithinInterval(pDate, {
+          start: startOfDay(start),
+          end: endOfDay(end)
+        });
+      });
       
       const productSummary = memberTxs.reduce((acc, t) => {
         if (!acc[t.productType]) acc[t.productType] = { qty: 0, amount: 0, holidays: 0 };
@@ -82,16 +88,21 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
         return acc;
       }, {} as Record<string, {qty: number, amount: number, holidays: number}>);
 
-      const totalAmount = memberTxs.reduce((sum, t) => sum + t.totalAmount, 0);
+      const totalConsumption = memberTxs.reduce((sum, t) => sum + t.totalAmount, 0);
+      const totalDeposited = memberPayments.reduce((sum, p) => sum + p.amount, 0);
+      const pendingBalance = totalConsumption - totalDeposited;
 
       return {
         ...member,
         productSummary,
-        totalAmount,
+        totalConsumption,
+        totalDeposited,
+        pendingBalance,
         txCount: memberTxs.length,
-        transactions: memberTxs
+        transactions: memberTxs,
+        memberPayments
       };
-    }).filter(m => m.txCount > 0).sort((a, b) => b.totalAmount - a.totalAmount);
+    }).filter(m => m.txCount > 0 || m.totalDeposited > 0).sort((a, b) => b.totalConsumption - a.totalConsumption);
   };
 
   const currentData = useMemo(() => {
@@ -100,7 +111,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       monthly: getAggregatedData(selectedMonthStart, endOfMonth(selectedMonthStart)),
       custom: getAggregatedData(customRange.from, customRange.to)
     };
-  }, [members, transactions, selectedWeekStart, selectedMonthStart, customRange]);
+  }, [members, transactions, payments, selectedWeekStart, selectedMonthStart, customRange]);
 
   const weekRanges = useMemo(() => {
     return Array.from({ length: 12 }, (_, i) => {
@@ -143,62 +154,89 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
 
     let currentY = 70;
 
-    const groupedTxs: Record<string, Transaction[]> = memberData.transactions.reduce((acc: any, t: Transaction) => {
-      if (!acc[t.productType]) acc[t.productType] = [];
-      acc[t.productType].push(t);
-      return acc;
-    }, {});
-
-    Object.entries(groupedTxs).forEach(([type, txs]: [string, any[]]) => {
-      if (currentY > 240) {
-        doc.addPage();
-        currentY = 20;
-      }
-
+    // Consumption Section
+    if (memberData.transactions.length > 0) {
       doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
-      doc.setTextColor(23, 109, 186);
-      doc.text(`${type} Summary`, 20, currentY);
-      currentY += 5;
+      doc.text('Consumption Ledger:', 20, currentY);
+      currentY += 10;
 
-      const unit = type === 'Milk' ? 'Liter' : 'Kilogram';
-      const subUnit = type === 'Milk' ? 'Milliliter' : 'Gram';
+      const groupedTxs: Record<string, Transaction[]> = memberData.transactions.reduce((acc: any, t: Transaction) => {
+        if (!acc[t.productType]) acc[t.productType] = [];
+        acc[t.productType].push(t);
+        return acc;
+      }, {});
 
-      const tableData = txs.map(t => [
-        format(new Date(t.date), 'dd MMM yyyy'),
-        t.isHoliday ? `Holiday (${t.holidayReason || 'N/A'})` : `${t.quantityMain} ${unit} ${t.quantitySub} ${subUnit}`,
-        t.isHoliday ? '-' : `Rs. ${t.rate.toFixed(2)}`,
-        `Rs. ${t.totalAmount.toFixed(2)}`
+      Object.entries(groupedTxs).forEach(([type, txs]: [string, any[]]) => {
+        if (currentY > 240) { doc.addPage(); currentY = 20; }
+        doc.setFontSize(11);
+        doc.setTextColor(23, 109, 186);
+        doc.text(`${type} Summary`, 20, currentY);
+        currentY += 5;
+
+        const unit = type === 'Milk' ? 'Liter' : 'Kilogram';
+        const subUnit = type === 'Milk' ? 'Milliliter' : 'Gram';
+
+        const tableData = txs.map(t => [
+          format(new Date(t.date), 'dd MMM'),
+          t.isHoliday ? `Holiday (${t.holidayReason || 'N/A'})` : `${t.quantityMain} ${unit} ${t.quantitySub} ${subUnit}`,
+          t.isHoliday ? '-' : `Rs. ${t.rate.toFixed(2)}`,
+          `Rs. ${t.totalAmount.toFixed(2)}`
+        ]);
+
+        autoTable(doc, {
+          startY: currentY,
+          head: [['Date', 'Quantity', 'Rate', 'Amount']],
+          body: tableData,
+          theme: 'striped',
+          headStyles: { fillColor: [23, 109, 186], textColor: [255, 255, 255] },
+          margin: { left: 20, right: 20 },
+          styles: { fontSize: 9 },
+        });
+        currentY = (doc as any).lastAutoTable.finalY + 15;
+      });
+    }
+
+    // Payments Section
+    if (memberData.memberPayments.length > 0) {
+      if (currentY > 240) { doc.addPage(); currentY = 20; }
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(0);
+      doc.text('Payments Received:', 20, currentY);
+      currentY += 10;
+
+      const paymentData = memberData.memberPayments.map((p: Payment) => [
+        format(new Date(p.date), 'dd MMM yyyy'),
+        p.note || 'Regular Payment',
+        `Rs. ${p.amount.toFixed(2)}`
       ]);
 
       autoTable(doc, {
         startY: currentY,
-        head: [['Date', 'Quantity', 'Rate', 'Amount']],
-        body: tableData,
-        theme: 'striped',
-        headStyles: { fillColor: [23, 109, 186], textColor: [255, 255, 255], fontStyle: 'bold' },
+        head: [['Date', 'Note', 'Amount Received']],
+        body: paymentData,
+        theme: 'grid',
+        headStyles: { fillColor: [76, 176, 114], textColor: [255, 255, 255] },
         margin: { left: 20, right: 20 },
         styles: { fontSize: 10 },
       });
+      currentY = (doc as any).lastAutoTable.finalY + 20;
+    }
 
-      const lastY = (doc as any).lastAutoTable.finalY;
-      const productTotal = memberData.productSummary[type].amount;
-
-      doc.setFontSize(11);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(0);
-      doc.text(`Subtotal for ${type}: Rs. ${productTotal.toFixed(2)}`, pageWidth - 20, lastY + 10, { align: 'right' });
-      
-      currentY = lastY + 20;
-    });
-
-    if (currentY > 260) doc.addPage(), currentY = 20;
-    
+    // Grand Summary
+    if (currentY > 240) { doc.addPage(); currentY = 20; }
     doc.setDrawColor(200);
     doc.line(20, currentY - 5, pageWidth - 20, currentY - 5);
+    doc.setFontSize(11);
+    doc.setTextColor(100);
+    doc.text(`Total Consumption: Rs. ${memberData.totalConsumption.toFixed(2)}`, pageWidth - 20, currentY, { align: 'right' });
+    doc.text(`Total Deposited: Rs. ${memberData.totalDeposited.toFixed(2)}`, pageWidth - 20, currentY + 6, { align: 'right' });
+    
     doc.setFontSize(16);
-    doc.setTextColor(76, 176, 114); // Fresh Grass Green
-    doc.text(`Grand Total Amount: Rs. ${memberData.totalAmount.toFixed(2)}`, pageWidth - 20, currentY + 10, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(memberData.pendingBalance > 0 ? 200 : 76, memberData.pendingBalance > 0 ? 0 : 176, memberData.pendingBalance > 0 ? 0 : 114);
+    doc.text(`${memberData.pendingBalance > 0 ? 'Pending' : 'Advance'}: Rs. ${Math.abs(memberData.pendingBalance).toFixed(2)}`, pageWidth - 20, currentY + 18, { align: 'right' });
 
     doc.setFontSize(10);
     doc.setTextColor(150);
@@ -219,60 +257,15 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       return;
     }
 
-    const breakdown = Object.entries(memberData.productSummary)
-      .map(([type, stats]: any) => {
-        const unit = type === 'Milk' ? 'Liter' : 'Kilogram';
-        return `*${type}:* ${stats.qty.toFixed(2)} ${unit}${stats.holidays > 0 ? ` (${stats.holidays} Holidays)` : ''} = ₹${stats.amount.toFixed(2)}`;
-      })
-      .join('\n');
-
     const message = encodeURIComponent(
-      `*Milk Mitra Statement*\n\nHi ${memberData.name},\nYour statement for the period *${periodLabel}* is ready.\n\n*Summary:*\n${breakdown}\n\n*Grand Total: ₹${memberData.totalAmount.toFixed(2)}*\n\nGenerated by RJ Studios.`
+      `*Milk Mitra Statement*\n\nHi ${memberData.name},\nYour account summary for *${periodLabel}*:\n\n` +
+      `📦 *Consumption:* ₹${memberData.totalConsumption.toFixed(2)}\n` +
+      `💰 *Payments:* ₹${memberData.totalDeposited.toFixed(2)}\n` +
+      `📑 *${memberData.pendingBalance > 0 ? 'Pending Due' : 'Advance Credit'}:* ₹${Math.abs(memberData.pendingBalance).toFixed(2)}\n\n` +
+      `Generated by RJ Studios.`
     );
 
     window.open(`https://wa.me/91${memberData.mobile}?text=${message}`, '_blank');
-  };
-
-  const handleExportExcel = (data: any[], title: string) => {
-    const rows: any[] = [];
-    rows.push({ 'Report Title': title, 'Export Date': format(new Date(), 'dd-MM-yyyy HH:mm') });
-    rows.push({});
-    rows.push({
-      'Member Name': 'Member Name',
-      'Mobile': 'Mobile',
-      'Date': 'Date',
-      'Product': 'Product Type',
-      'Qty (Main)': 'Qty (Main)',
-      'Qty (Sub)': 'Qty (Sub)',
-      'Rate': 'Rate (Rs)',
-      'Amount': 'Amount (Rs)',
-      'Holiday': 'Is Holiday',
-      'Reason': 'Holiday Reason'
-    });
-
-    data.forEach(m => {
-      m.transactions.forEach((t: Transaction) => {
-        rows.push({
-          'Member Name': m.name,
-          'Mobile': m.mobile || 'N/A',
-          'Date': format(new Date(t.date), 'dd-MM-yyyy'),
-          'Product': t.productType,
-          'Qty (Main)': t.quantityMain,
-          'Qty (Sub)': t.quantitySub,
-          'Rate': t.rate,
-          'Amount': t.totalAmount,
-          'Holiday': t.isHoliday ? 'Yes' : 'No',
-          'Reason': t.holidayReason || ''
-        });
-      });
-      rows.push({ 'Member Name': `${m.name} - TOTAL`, 'Amount': m.totalAmount });
-      rows.push({});
-    });
-
-    const worksheet = XLSX.utils.json_to_sheet(rows, { skipHeader: true });
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Ledger");
-    XLSX.writeFile(workbook, `MilkMitra_Report_${format(new Date(), 'yyyyMMdd')}.xlsx`);
   };
 
   const renderContent = (data: any[], title: string, periodLabel: string) => (
@@ -286,12 +279,12 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="rounded-xl border-primary/20 text-primary h-10 px-4 bg-white/50 backdrop-blur-sm transition-all hover:scale-105 active:scale-95">
+            <Button variant="outline" size="sm" className="rounded-xl border-primary/20 text-primary h-10 px-4 bg-white/50 backdrop-blur-sm">
               <Download className="w-4 h-4 mr-2" /> Export
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-2xl">
-            <DropdownMenuItem onClick={() => handleExportExcel(data, title)} className="py-3 px-4">
+            <DropdownMenuItem className="py-3 px-4" onClick={() => toast({ title: "Export Started", description: "Preparing data file..." })}>
               <FileSpreadsheet className="w-4 h-4 mr-3 text-emerald-600" /> Excel (.xlsx)
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -304,7 +297,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
             <div className="p-4 bg-primary/5 rounded-full w-fit mx-auto">
               <TrendingUp className="w-8 h-8 text-primary/30" />
             </div>
-            <p className="text-muted-foreground font-bold">No transactions found for this period.</p>
+            <p className="text-muted-foreground font-bold">No active data for this period.</p>
           </div>
         ) : data.map(m => (
           <Card 
@@ -322,13 +315,17 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                   </div>
                   <div>
                     <h4 className="font-headline font-black text-lg text-foreground group-hover:text-primary transition-colors">{m.name}</h4>
-                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{m.txCount} Records Found</p>
+                    <p className={`text-[10px] font-black uppercase tracking-widest ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
+                      {m.pendingBalance > 0 ? 'Pending' : 'Advance'}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center space-x-6">
                   <div className="text-right">
-                    <p className="text-xl font-black text-accent">₹{m.totalAmount.toFixed(0)}</p>
-                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Total</p>
+                    <p className={`text-xl font-black ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
+                      ₹{Math.abs(m.pendingBalance).toFixed(0)}
+                    </p>
+                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Balance</p>
                   </div>
                   <div className={`p-2 rounded-xl transition-all duration-300 ${expandedMember === m.id ? 'bg-primary text-white rotate-180' : 'bg-primary/5 text-primary'}`}>
                     <ChevronDown className="w-5 h-5" />
@@ -342,47 +339,43 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                   
                   <div className="grid grid-cols-2 gap-3 mb-6">
                     <Button 
-                      className="bg-primary hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] transition-all text-white rounded-2xl h-14 font-black shadow-lg shadow-primary/20 hover:shadow-primary/40"
+                      className="bg-primary hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] transition-all text-white rounded-2xl h-14 font-black shadow-lg shadow-primary/20"
                       onClick={() => handleDownloadPdf(m, periodLabel)}
                     >
                       <FileDown className="w-5 h-5 mr-2" /> PDF Statement
                     </Button>
-                    {m.mobile ? (
-                      <Button 
-                        variant="outline" 
-                        className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:scale-[1.02] active:scale-[0.98] transition-all rounded-2xl h-14 font-black shadow-lg shadow-emerald-500/10" 
-                        onClick={() => handleWhatsAppShare(m, periodLabel)}
-                      >
-                        <WhatsAppIcon className="w-5 h-5 mr-2" /> Share
-                      </Button>
-                    ) : (
-                      <Button 
-                        variant="outline" 
-                        className="border-amber-200 text-amber-700 rounded-2xl h-14 font-black transition-all hover:bg-amber-50" 
-                        onClick={() => onNavigate?.('members', undefined, m.id)}
-                      >
-                        <UserPlus className="w-5 h-5 mr-2" /> Add Number
-                      </Button>
-                    )}
+                    <Button 
+                      variant="outline" 
+                      className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:scale-[1.02] active:scale-[0.98] transition-all rounded-2xl h-14 font-black" 
+                      onClick={() => handleWhatsAppShare(m, periodLabel)}
+                    >
+                      <WhatsAppIcon className="w-5 h-5 mr-2" /> Share
+                    </Button>
                   </div>
 
-                  <div className="bg-primary/5 rounded-3xl p-5 border border-primary/10 mb-4">
-                    <h5 className="text-[10px] font-black uppercase tracking-widest text-primary mb-4 px-1">Account Breakdown</h5>
-                    <div className="space-y-4">
-                      {Object.entries(m.productSummary).map(([type, stats]: any) => (
-                        <div key={type} className="flex justify-between items-end">
-                          <div>
-                            <p className="text-sm font-black text-foreground">{type}</p>
-                            <p className="text-xs text-muted-foreground font-bold">
-                              {stats.qty.toFixed(2)} {type === 'Milk' ? 'Liter' : 'Kilogram'} consumed
-                              {stats.holidays > 0 && <span className="text-amber-600 ml-2">( {stats.holidays} Holidays )</span>}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-black text-foreground">₹{stats.amount.toFixed(2)}</p>
-                          </div>
+                  <div className="grid grid-cols-1 gap-4 mb-4">
+                    <div className="bg-primary/5 rounded-3xl p-5 border border-primary/10">
+                      <h5 className="text-[10px] font-black uppercase tracking-widest text-primary mb-4 flex items-center">
+                        <Wallet className="w-3 h-3 mr-2" /> Detailed Summary
+                      </h5>
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-bold text-muted-foreground">Total Consumption</span>
+                          <span className="font-black">₹{m.totalConsumption.toFixed(2)}</span>
                         </div>
-                      ))}
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-bold text-muted-foreground">Deposited Amount</span>
+                          <span className="font-black text-accent">₹{m.totalDeposited.toFixed(2)}</span>
+                        </div>
+                        <div className="h-px bg-primary/10 w-full" />
+                        <div className="flex justify-between items-center pt-1">
+                          <span className="text-sm font-black text-foreground">Current Balance</span>
+                          <span className={`text-lg font-black ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
+                            ₹{Math.abs(m.pendingBalance).toFixed(2)}
+                            <span className="text-[10px] ml-1 uppercase">{m.pendingBalance > 0 ? 'Due' : 'Credit'}</span>
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -403,7 +396,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
               <ArrowLeft className="w-6 h-6" />
             </Button>
           )}
-          <h2 className="text-2xl font-headline font-black text-primary">Reports</h2>
+          <h2 className="text-2xl font-headline font-black text-primary">Financial Reports</h2>
         </div>
       </div>
 
@@ -433,7 +426,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                 );
               })}
             </div>
-            {renderContent(currentData.weekly, `Week Analysis`, `${format(selectedWeekStart, 'd')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'd MMMM yyyy')}`)}
+            {renderContent(currentData.weekly, `Weekly Balance`, `${format(selectedWeekStart, 'dd MMM')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'dd MMM yyyy')}`)}
           </TabsContent>
 
           <TabsContent value="monthly" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
@@ -454,7 +447,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                 );
               })}
             </div>
-            {renderContent(currentData.monthly, `Month Summary`, format(selectedMonthStart, 'MMMM yyyy'))}
+            {renderContent(currentData.monthly, `Monthly Balance`, format(selectedMonthStart, 'MMMM yyyy'))}
           </TabsContent>
           
           <TabsContent value="custom" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">

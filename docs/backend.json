@@ -40,6 +40,19 @@
       },
       "required": ["memberId", "productType", "date", "totalAmount"]
     },
+    "Payment": {
+      "title": "Member Payment",
+      "description": "A monetary payment record received from a member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "memberId": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "note": { "type": "string" }
+      },
+      "required": ["memberId", "amount", "date"]
+    },
     "PriceConfig": {
       "title": "Price Configuration",
       "description": "The rates for products in a specific business profile.",
@@ -67,6 +80,10 @@
     "/users/{userId}/profiles/{profileId}/transactions": {
       "schema": "Transaction",
       "description": "Consumption transactions for members of this profile."
+    },
+    "/users/{userId}/profiles/{profileId}/payments": {
+      "schema": "Payment",
+      "description": "Payments received from members of this profile."
     },
     "/users/{userId}/profiles/{profileId}/config/prices": {
       "schema": "PriceConfig",

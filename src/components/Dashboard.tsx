@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2, Download, TrendingUp } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserPlus, UserCircle, Settings2, Download, TrendingUp, IndianRupee } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
@@ -121,13 +121,28 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </div>
       </section>
 
-      <section className="bg-primary/5 p-6 rounded-3xl border border-primary/10">
-        <h2 className="text-lg font-headline font-bold text-primary mb-2">Quick Actions</h2>
+      <section className="bg-primary/5 p-6 rounded-3xl border border-primary/10 shadow-inner">
+        <h2 className="text-lg font-headline font-black text-primary mb-4">Quick Actions</h2>
         <div className="grid grid-cols-1 gap-3">
-          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('members')}><UserPlus className="w-5 h-5 mr-3 text-primary" /> Manage Members</Button>
-          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('statements')}><Package className="w-5 h-5 mr-3 text-primary" /> Reports & Analytics</Button>
-          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('accounts')}><UserCircle className="w-5 h-5 mr-3 text-primary" /> Switch Business Account</Button>
-          <Button variant="outline" className="justify-start h-12 border-primary/20" onClick={() => onNavigate('import')}><Download className="w-5 h-5 mr-3 text-primary" /> Import Ledger Data</Button>
+          <Button 
+            variant="default" 
+            className="justify-start h-16 rounded-2xl bg-accent hover:bg-accent/90 text-white shadow-lg shadow-accent/20" 
+            onClick={() => onNavigate('payments')}
+          >
+            <IndianRupee className="w-6 h-6 mr-3" /> 
+            <span className="font-bold text-lg">Record Payment</span>
+          </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('members')}>
+              <UserPlus className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Members</span>
+            </Button>
+            <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('statements')}>
+              <TrendingUp className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Reports</span>
+            </Button>
+          </div>
+          <Button variant="outline" className="justify-start h-12 rounded-xl border-primary/20 bg-white" onClick={() => onNavigate('accounts')}>
+            <UserCircle className="w-4 h-4 mr-2 text-primary" /> <span className="text-xs font-bold">Switch Account</span>
+          </Button>
         </div>
       </section>
 

@@ -1,0 +1,187 @@
+"use client"
+
+import React, { useState, useEffect } from 'react';
+import { format } from 'date-fns';
+import { ArrowLeft, IndianRupee, Calendar as CalendarIcon, Save, User, FileText, CheckCircle2 } from 'lucide-react';
+import { storage, Member, Payment } from '@/lib/storage';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+
+interface PaymentViewProps {
+  onBack: () => void;
+  activeProfileId: string;
+}
+
+export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [selectedMemberId, setSelectedMemberId] = useState<string>('');
+  const [amount, setAmount] = useState<string>('');
+  const [date, setDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  const [note, setNote] = useState<string>('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
+  }, [activeProfileId]);
+
+  const handleSavePayment = () => {
+    if (!selectedMemberId) {
+      toast({ variant: "destructive", title: "Missing Member", description: "Please select a member." });
+      return;
+    }
+    if (!amount || parseFloat(amount) <= 0) {
+      toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid amount." });
+      return;
+    }
+
+    setIsSaving(true);
+    const newPayment: Payment = {
+      id: `pay-${Date.now()}-${selectedMemberId}`,
+      memberId: selectedMemberId,
+      amount: parseFloat(amount),
+      date: date,
+      note: note.trim()
+    };
+
+    const currentPayments = storage.getPayments(activeProfileId);
+    storage.savePayments(activeProfileId, [...currentPayments, newPayment]);
+
+    toast({
+      title: "Payment Recorded",
+      description: `₹${amount} received from ${members.find(m => m.id === selectedMemberId)?.name}`,
+    });
+
+    // Reset form
+    setAmount('');
+    setNote('');
+    setIsSaving(false);
+  };
+
+  const selectedMember = members.find(m => m.id === selectedMemberId);
+
+  return (
+    <div className="flex flex-col min-h-screen bg-background pb-24">
+      <div className="bg-primary text-white p-6 rounded-b-[2.5rem] shadow-xl sticky top-0 z-30">
+        <div className="flex items-center space-x-4 mb-6">
+          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-10 w-10 rounded-full" onClick={onBack}>
+            <ArrowLeft className="w-6 h-6" />
+          </Button>
+          <h2 className="text-2xl font-headline font-black">Record Payment</h2>
+        </div>
+        <div className="bg-white/10 p-4 rounded-3xl border border-white/20 backdrop-blur-sm">
+          <p className="text-[10px] uppercase font-black tracking-widest text-white/60 mb-1">Status</p>
+          <div className="flex items-center space-x-2">
+            <CheckCircle2 className="w-5 h-5 text-accent" />
+            <span className="font-bold">Ready to record new deposit</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-4 py-8 space-y-6">
+        <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center">
+              <User className="w-4 h-4 mr-2" /> Member Selection
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Select value={selectedMemberId} onValueChange={setSelectedMemberId}>
+              <SelectTrigger className="h-14 rounded-2xl border-primary/10 bg-primary/5 focus:ring-primary focus:ring-offset-0 text-lg font-bold">
+                <SelectValue placeholder="Select a Member" />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl">
+                {members.map(m => (
+                  <SelectItem key={m.id} value={m.id} className="py-3 font-bold">{m.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+
+        <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center">
+              <IndianRupee className="w-4 h-4 mr-2" /> Payment Details
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount (₹)</label>
+              <div className="relative">
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  value={amount}
+                  onChange={e => setAmount(e.target.value)}
+                  className="h-16 text-3xl font-black rounded-2xl border-primary/10 bg-primary/5 focus:border-primary px-6"
+                />
+                <IndianRupee className="absolute right-6 top-1/2 -translate-y-1/2 text-primary/30 w-8 h-8" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Button 
+                variant="outline" 
+                className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
+                onClick={() => setAmount('500')}
+              >+ ₹500</Button>
+              <Button 
+                variant="outline" 
+                className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
+                onClick={() => setAmount('1000')}
+              >+ ₹1000</Button>
+            </div>
+
+            <div className="space-y-2 pt-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Date</label>
+              <div className="relative">
+                <Input
+                  type="date"
+                  value={date}
+                  onChange={e => setDate(e.target.value)}
+                  className="h-12 rounded-xl border-primary/10 bg-primary/5 pl-10 font-bold"
+                />
+                <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-primary w-4 h-4" />
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Notes (Optional)</label>
+              <div className="relative">
+                <Input
+                  placeholder="e.g., Monthly Advance, Weekly Payment"
+                  value={note}
+                  onChange={e => setNote(e.target.value)}
+                  className="h-12 rounded-xl border-primary/10 bg-primary/5 pl-10 font-medium"
+                />
+                <FileText className="absolute left-3 top-1/2 -translate-y-1/2 text-primary w-4 h-4" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Button 
+          className="w-full h-16 rounded-3xl bg-accent hover:bg-accent/90 text-white font-black text-xl shadow-xl shadow-accent/20 transition-all active:scale-95"
+          onClick={handleSavePayment}
+          disabled={isSaving}
+        >
+          {isSaving ? 'Processing...' : (
+            <>
+              <Save className="w-6 h-6 mr-3" /> Confirm Payment
+            </>
+          )}
+        </Button>
+      </div>
+    </div>
+  );
+}

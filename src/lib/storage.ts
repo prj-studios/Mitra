@@ -21,6 +21,14 @@ export interface Transaction {
   holidayReason?: string;
 }
 
+export interface Payment {
+  id: string;
+  memberId: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -36,6 +44,7 @@ export interface Prices {
 const STORAGE_KEYS = {
   MEMBERS: 'milkmitra_members',
   TRANSACTIONS: 'milkmitra_transactions',
+  PAYMENTS: 'milkmitra_payments',
   PROFILES: 'milkmitra_profiles',
   ACTIVE_PROFILE: 'milkmitra_active_profile',
   PRICES: 'milkmitra_prices'
@@ -73,6 +82,14 @@ export const storage = {
   },
   saveTransactions: (profileId: string, txs: Transaction[]) => {
     localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`, JSON.stringify(txs));
+  },
+  getPayments: (profileId: string): Payment[] => {
+    if (typeof window === 'undefined') return [];
+    const data = localStorage.getItem(`${STORAGE_KEYS.PAYMENTS}_${profileId}`);
+    return data ? JSON.parse(data) : [];
+  },
+  savePayments: (profileId: string, payments: Payment[]) => {
+    localStorage.setItem(`${STORAGE_KEYS.PAYMENTS}_${profileId}`, JSON.stringify(payments));
   },
   getPrices: (profileId: string): Prices => {
     const defaultPrices = { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
