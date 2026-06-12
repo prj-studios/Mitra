@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "BusinessProfile": {
@@ -49,9 +50,10 @@
         "memberId": { "type": "string" },
         "amount": { "type": "number" },
         "date": { "type": "string", "format": "date" },
+        "mode": { "type": "string", "enum": ["Cash", "Online"] },
         "note": { "type": "string" }
       },
-      "required": ["memberId", "amount", "date"]
+      "required": ["memberId", "amount", "date", "mode"]
     },
     "PriceConfig": {
       "title": "Price Configuration",

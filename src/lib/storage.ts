@@ -1,3 +1,4 @@
+
 export interface Member {
   id: string;
   name: string;
@@ -21,11 +22,14 @@ export interface Transaction {
   holidayReason?: string;
 }
 
+export type PaymentMode = 'Cash' | 'Online';
+
 export interface Payment {
   id: string;
   memberId: string;
   amount: number;
   date: string; // YYYY-MM-DD
+  mode: PaymentMode;
   note?: string;
 }
 

@@ -1,8 +1,9 @@
+
 "use client"
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark } from 'lucide-react';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote } from 'lucide-react';
 import { storage, Member, Transaction, ProductType, Payment } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -208,13 +209,14 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
 
       const paymentData = memberData.memberPayments.map((p: Payment) => [
         format(new Date(p.date), 'dd MMM yyyy'),
-        p.note || 'Regular Payment',
+        p.mode || 'Cash',
+        p.note || '-',
         `Rs. ${p.amount.toFixed(2)}`
       ]);
 
       autoTable(doc, {
         startY: currentY,
-        head: [['Date', 'Note', 'Amount Received']],
+        head: [['Date', 'Mode', 'Note', 'Amount']],
         body: paymentData,
         theme: 'grid',
         headStyles: { fillColor: [76, 176, 114], textColor: [255, 255, 255] },

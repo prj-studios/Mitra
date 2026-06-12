@@ -1,9 +1,10 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
-import { ArrowLeft, IndianRupee, Calendar as CalendarIcon, Save, User, FileText, CheckCircle2 } from 'lucide-react';
-import { storage, Member, Payment } from '@/lib/storage';
+import { ArrowLeft, IndianRupee, Calendar as CalendarIcon, Save, User, FileText, CheckCircle2, CreditCard, Banknote } from 'lucide-react';
+import { storage, Member, Payment, PaymentMode } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -14,8 +15,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 import { toast } from '@/hooks/use-toast';
-import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 interface PaymentViewProps {
   onBack: () => void;
@@ -27,6 +30,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [date, setDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  const [mode, setMode] = useState<PaymentMode>('Cash');
   const [note, setNote] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -50,6 +54,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
       memberId: selectedMemberId,
       amount: parseFloat(amount),
       date: date,
+      mode: mode,
       note: note.trim()
     };
 
@@ -58,7 +63,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
 
     toast({
       title: "Payment Recorded",
-      description: `₹${amount} received from ${members.find(m => m.id === selectedMemberId)?.name}`,
+      description: `₹${amount} received via ${mode} from ${members.find(m => m.id === selectedMemberId)?.name}`,
     });
 
     // Reset form
@@ -66,8 +71,6 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
     setNote('');
     setIsSaving(false);
   };
-
-  const selectedMember = members.find(m => m.id === selectedMemberId);
 
   return (
     <div className="flex flex-col min-h-screen bg-background pb-24">
@@ -114,7 +117,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
               <IndianRupee className="w-4 h-4 mr-2" /> Payment Details
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
             <div className="space-y-2">
               <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount (₹)</label>
               <div className="relative">
@@ -142,29 +145,63 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
               >+ ₹1000</Button>
             </div>
 
-            <div className="space-y-2 pt-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Date</label>
-              <div className="relative">
-                <Input
-                  type="date"
-                  value={date}
-                  onChange={e => setDate(e.target.value)}
-                  className="h-12 rounded-xl border-primary/10 bg-primary/5 pl-10 font-bold"
-                />
-                <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-primary w-4 h-4" />
-              </div>
+            <div className="space-y-3">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Mode</label>
+              <RadioGroup value={mode} onValueChange={(v) => setMode(v as PaymentMode)} className="grid grid-cols-2 gap-4">
+                <div>
+                  <RadioGroupItem value="Cash" id="cash" className="peer sr-only" />
+                  <Label
+                    htmlFor="cash"
+                    className={cn(
+                      "flex flex-col items-center justify-between rounded-2xl border-2 border-primary/5 bg-primary/5 p-4 hover:bg-primary/10 peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 cursor-pointer transition-all",
+                      mode === 'Cash' && "border-primary bg-primary/10"
+                    )}
+                  >
+                    <Banknote className="mb-2 h-6 w-6 text-primary" />
+                    <span className="font-bold text-sm">Cash</span>
+                  </Label>
+                </div>
+                <div>
+                  <RadioGroupItem value="Online" id="online" className="peer sr-only" />
+                  <Label
+                    htmlFor="online"
+                    className={cn(
+                      "flex flex-col items-center justify-between rounded-2xl border-2 border-primary/5 bg-primary/5 p-4 hover:bg-primary/10 peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 cursor-pointer transition-all",
+                      mode === 'Online' && "border-primary bg-primary/10"
+                    )}
+                  >
+                    <CreditCard className="mb-2 h-6 w-6 text-primary" />
+                    <span className="font-bold text-sm">Online</span>
+                  </Label>
+                </div>
+              </RadioGroup>
             </div>
 
-            <div className="space-y-2 pt-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Notes (Optional)</label>
-              <div className="relative">
-                <Input
-                  placeholder="e.g., Monthly Advance, Weekly Payment"
-                  value={note}
-                  onChange={e => setNote(e.target.value)}
-                  className="h-12 rounded-xl border-primary/10 bg-primary/5 pl-10 font-medium"
-                />
-                <FileText className="absolute left-3 top-1/2 -translate-y-1/2 text-primary w-4 h-4" />
+            <div className="grid grid-cols-1 gap-4 pt-2">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Date</label>
+                <div className="relative">
+                  <Input
+                    type="date"
+                    value={date}
+                    onChange={e => setDate(e.target.value)}
+                    className="h-12 rounded-xl border-primary/10 bg-primary/5 pl-10 font-bold"
+                  />
+                  <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-primary w-4 h-4" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Notes (Optional)</label>
+                <div className="relative">
+                  <Input
+                    placeholder="e.g., Monthly Advance, Weekly Payment"
+                    value={note}
+                    onChange={e => setNote(e.target.value)}
+                    className="h-12 rounded-xl border-primary/10 bg-primary/5 pl-10 font-medium"
+                  />
+                  <FileText className="absolute left-3 top-1/2 -translate-y-1/2 text-primary w-4 h-4" />
+                </div>
               </div>
             </div>
           </CardContent>
