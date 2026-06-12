@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X } from 'lucide-react';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -77,11 +77,11 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     if (!editingMemberId) return;
     
     const isHoliday = !!editForm.isHoliday;
-    const qtyMain = isHoliday ? 0 : (Number(editForm.quantityMain) || 0);
+    // Enforce integer for main quantity
+    const qtyMain = isHoliday ? 0 : Math.floor(Number(editForm.quantityMain) || 0);
     const qtySub = isHoliday ? 0 : (Number(editForm.quantitySub) || 0);
     const rate = Number(editForm.rate) || 0;
     
-    // Calculate total amount based on total quantity
     const totalQty = qtyMain + (qtySub / 1000);
     const totalAmount = totalQty * rate;
     
@@ -104,15 +104,16 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
 
   const unitMain = productType === 'Milk' ? 'Liter' : 'Kilogram';
   const unitSub = productType === 'Milk' ? 'Milliliter' : 'Gram';
-  const rateLabel = productType === 'Milk' ? 'Rate / Liter' : 'Rate / Kg';
   
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  // Helper to handle input change for clearing zero
-  const handleNumericInputChange = (field: string, val: string) => {
-    // Prevent negative numbers and handle empty as 0
-    const numericVal = Math.max(0, parseFloat(val) || 0);
-    setEditForm({ ...editForm, [field]: numericVal });
+  // Helper to handle input change for clearing zero and enforcing non-negative
+  const handleNumericInputChange = (field: string, val: string, isInteger: boolean = false) => {
+    let numericVal = parseFloat(val);
+    if (isNaN(numericVal)) numericVal = 0;
+    if (isInteger) numericVal = Math.floor(numericVal);
+    
+    setEditForm(prev => ({ ...prev, [field]: Math.max(0, numericVal) }));
   };
 
   return (
@@ -149,7 +150,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
           </div>
         </div>
         
-        <div className="flex justify-between overflow-x-auto pb-2 px-2 space-x-2 scrollbar-hide no-scrollbar">
+        <div className="flex justify-between overflow-x-auto pb-2 px-2 space-x-2 no-scrollbar">
           {days.map((day) => {
             const isSelected = isSameDay(day, selectedDate);
             return (
@@ -217,7 +218,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                           </p>
                         </div>
                         {isEditable(selectedDate) && (
-                          <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-primary group-hover:text-white transition-colors">
+                          <div className="p-2 rounded-xl bg-primary/5 text-primary">
                             <Edit2 className="w-4 h-4" />
                           </div>
                         )}
@@ -257,7 +258,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                               type="number" 
                               value={editForm.quantityMain === 0 ? '' : editForm.quantityMain}
                               placeholder="0"
-                              onChange={e => handleNumericInputChange('quantityMain', e.target.value)} 
+                              onChange={e => handleNumericInputChange('quantityMain', e.target.value, true)} 
                               className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
                             />
                           </div>
