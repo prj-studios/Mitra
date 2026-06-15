@@ -253,6 +253,37 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     toast({ title: "PDF Generated", description: `Statement for ${memberData.name} is ready.` });
   };
 
+  const handleExportJson = (data: any[], periodLabel: string) => {
+    const jsonString = JSON.stringify(data, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `MilkMitra_Report_${periodLabel.replace(/ /g, '_')}_${format(new Date(), 'yyyyMMdd')}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast({ title: "JSON Exported", description: "Report data downloaded successfully." });
+  };
+
+  const handleExportExcel = (data: any[], periodLabel: string) => {
+    const worksheet = XLSX.utils.json_to_sheet(data.map(m => ({
+      Name: m.name,
+      Mobile: m.mobile || '',
+      Address: m.address || '',
+      Total_Consumption: m.totalConsumption,
+      Total_Deposited: m.totalDeposited,
+      Current_Balance: m.pendingBalance,
+      Status: m.pendingBalance > 0 ? 'Due' : 'Advance',
+      Transactions_Count: m.txCount
+    })));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Financial Report");
+    XLSX.writeFile(workbook, `MilkMitra_Report_${periodLabel.replace(/ /g, '_')}.xlsx`);
+    toast({ title: "Excel Exported", description: "Financial summary saved to spreadsheet." });
+  };
+
   const handleWhatsAppShare = async (memberData: any, periodLabel: string) => {
     if (!memberData.mobile) {
       toast({ variant: "destructive", title: "Mobile Missing", description: "Please add a mobile number." });
@@ -286,8 +317,11 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-2xl">
-            <DropdownMenuItem className="py-3 px-4" onClick={() => toast({ title: "Export Started", description: "Preparing data file..." })}>
+            <DropdownMenuItem className="py-3 px-4 cursor-pointer" onClick={() => handleExportExcel(data, periodLabel)}>
               <FileSpreadsheet className="w-4 h-4 mr-3 text-emerald-600" /> Excel (.xlsx)
+            </DropdownMenuItem>
+            <DropdownMenuItem className="py-3 px-4 cursor-pointer" onClick={() => handleExportJson(data, periodLabel)}>
+              <FileJson className="w-4 h-4 mr-3 text-amber-600" /> JSON (.json)
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
