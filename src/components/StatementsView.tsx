@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag, Copy, AlertCircle, MessageSquare, Search, X } from 'lucide-react';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag, Copy, AlertCircle, MessageSquare, Search, X, Droplet, Weight } from 'lucide-react';
 import { storage, Member, Transaction, ProductType, Payment } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -82,7 +82,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
             date: t.date,
             description: t.productType,
             amount: t.totalAmount,
-            milkQuantityLiters: t.productType === 'Milk' ? (t.quantityMain + t.quantitySub / 1000) : undefined
+            milkQuantityLiters: t.productType === 'Milk' ? (t.quantityMain + (t.quantitySub || 0) / 1000) : undefined
           })),
           ...memberData.memberPayments.map((p: Payment) => ({
             type: 'payment' as const,
@@ -104,7 +104,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const getAggregatedData = (start: Date, end: Date) => {
     if (!members.length) return [];
     
-    // Filter members first by search query
     const filteredMembers = searchQuery.trim() === '' 
       ? members 
       : members.filter(m => 
@@ -352,7 +351,10 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                           <div key={type} className="flex justify-between items-center p-3 bg-primary/5 rounded-2xl border border-primary/5">
                             <div>
                               <p className="text-[10px] font-black">{type}</p>
-                              <p className="text-[9px] text-muted-foreground font-bold">{s.qty.toFixed(1)} {type === 'Milk' ? 'L' : 'Kg'}</p>
+                              <p className="text-[9px] text-muted-foreground font-bold flex items-center">
+                                {type === 'Milk' ? <Droplet className="w-3 h-3 mr-1" /> : <Weight className="w-3 h-3 mr-1" />}
+                                {s.qty.toFixed(3)} {type === 'Milk' ? 'L' : 'Kg'}
+                              </p>
                             </div>
                             <p className="font-black text-primary text-xs">₹{s.amount.toFixed(0)}</p>
                           </div>

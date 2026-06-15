@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X, Calendar as CalendarIcon, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X, Calendar as CalendarIcon, Trash2, Droplet, Weight } from 'lucide-react';
 import { storage, Transaction, ProductType, Prices, Inventory } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -82,18 +82,6 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     });
   };
 
-  const handleDeleteEntry = () => {
-    const tx = getTx(editingMemberId!);
-    if (tx && confirm('Move this record to bin?')) {
-      storage.moveToBin(activeProfileId, 'transaction', tx);
-      const newTxs = transactions.filter(t => t.id !== tx.id);
-      storage.saveTransactions(activeProfileId, newTxs);
-      setTransactions(newTxs);
-      setEditingMemberId(null);
-      toast({ title: "Entry Moved to Bin" });
-    }
-  };
-
   const saveEdit = () => {
     if (!editingMemberId) return;
     
@@ -105,16 +93,16 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     const totalQty = qtyMain + (qtySub / 1000);
     const totalAmount = totalQty * rate;
     
-    // Inventory Check & Deduction Logic
+    // Inventory Check
     const oldTx = getTx(editingMemberId);
-    const oldQty = oldTx ? (oldTx.quantityMain + oldTx.quantitySub / 1000) : 0;
+    const oldQty = oldTx ? (oldTx.quantityMain + (oldTx.quantitySub || 0) / 1000) : 0;
     const diff = totalQty - oldQty;
 
     if (inventory[productType] < diff && !isHoliday) {
       toast({ 
         variant: "destructive", 
         title: "Stock Alert", 
-        description: `Insufficient ${productType} stock. Only ${inventory[productType].toFixed(1)} left.` 
+        description: `Insufficient ${productType} stock. Only ${inventory[productType].toFixed(2)} left.` 
       });
       return;
     }
@@ -129,7 +117,6 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
       holidayReason: editForm.holidayReason || ''
     } as Transaction;
     
-    // Deduct from inventory
     const newInventory = { ...inventory, [productType]: Math.max(0, inventory[productType] - diff) };
     storage.saveInventory(activeProfileId, newInventory);
     setInventory(newInventory);
@@ -138,7 +125,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     storage.saveTransactions(activeProfileId, newTxs);
     setTransactions(newTxs);
     setEditingMemberId(null);
-    toast({ title: "Saved", description: "Entry updated and stock adjusted." });
+    toast({ title: "Entry Saved", description: "Quantities updated and stock deducted." });
   };
 
   const unitMain = productType === 'Milk' ? 'Liter' : 'Kilogram';
@@ -211,14 +198,12 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
         <div className="flex items-center justify-between mb-6 px-1">
           <h3 className="text-xl font-headline font-black text-foreground">{productType} Records</h3>
           {!isEditable(selectedDate) ? (
-            <div className="flex items-center space-x-2">
-              <Badge variant="destructive" className="rounded-full px-4 py-1.5 shadow-sm border-none">
-                <Lock className="w-3.5 h-3.5 mr-2" /> Locked
-              </Badge>
-            </div>
+            <Badge variant="destructive" className="rounded-full px-4 py-1.5 shadow-sm border-none">
+              <Lock className="w-3.5 h-3.5 mr-2" /> Locked
+            </Badge>
           ) : (
             <Badge variant="outline" className="border-accent text-accent font-black rounded-full px-4 py-1 uppercase tracking-widest text-[10px]">
-              Stock: {inventory[productType].toFixed(1)} Left
+              Stock: {inventory[productType].toFixed(2)} Left
             </Badge>
           )}
         </div>
@@ -242,7 +227,17 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                             </div>
                           ) : (
                             <div className="flex items-center mt-1 space-x-3 text-muted-foreground font-medium text-xs">
-                              <span>{tx ? `${tx.quantityMain} ${unitMain === 'Liter' ? 'L' : 'Kg'}` : `0 ${unitMain === 'Liter' ? 'L' : 'Kg'}`}</span>
+                              <span className="flex items-center">
+                                {productType === 'Milk' ? <Droplet className="w-3 h-3 mr-1 text-primary/40" /> : <Weight className="w-3 h-3 mr-1 text-primary/40" />}
+                                {tx ? (
+                                  <>
+                                    {tx.quantityMain > 0 && `${tx.quantityMain} ${unitMain === 'Liter' ? 'L' : 'Kg'}`}
+                                    {tx.quantityMain > 0 && tx.quantitySub > 0 && ' '}
+                                    {tx.quantitySub > 0 && `${tx.quantitySub} ${unitSub === 'Milliliter' ? 'mL' : 'g'}`}
+                                    {tx.quantityMain === 0 && tx.quantitySub === 0 && `0 ${unitMain === 'Liter' ? 'L' : 'Kg'}`}
+                                  </>
+                                ) : `0 ${unitMain === 'Liter' ? 'L' : 'Kg'}`}
+                              </span>
                               <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                               <span>₹{tx?.rate || prices[productType]} / {unitMain === 'Liter' ? 'L' : 'Kg'}</span>
                             </div>
@@ -280,30 +275,32 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                         />
                       </div>
 
-                      {editForm.isHoliday ? (
-                        <div className="space-y-2 animate-in fade-in duration-300">
-                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Holiday Reason</label>
-                          <Input 
-                            placeholder="e.g., Member out of town" 
-                            value={editForm.holidayReason || ''}
-                            onChange={e => setEditForm({...editForm, holidayReason: e.target.value})}
-                            className="h-12 rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm"
-                          />
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-300">
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitMain}</label>
-                            <Input 
-                              type="number" 
-                              value={editForm.quantityMain === 0 ? '' : editForm.quantityMain}
-                              placeholder="0"
-                              onChange={e => handleNumericInputChange('quantityMain', e.target.value, true)} 
-                              className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
-                            />
+                      {!editForm.isHoliday ? (
+                        <>
+                          <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-300">
+                            <div className="space-y-2">
+                              <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitMain}</label>
+                              <Input 
+                                type="number" 
+                                value={editForm.quantityMain === 0 ? '' : editForm.quantityMain}
+                                placeholder="0"
+                                onChange={e => handleNumericInputChange('quantityMain', e.target.value, true)} 
+                                className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitSub}</label>
+                              <Input 
+                                type="number" 
+                                value={editForm.quantitySub === 0 ? '' : editForm.quantitySub}
+                                placeholder="0"
+                                onChange={e => handleNumericInputChange('quantitySub', e.target.value, true)} 
+                                className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
+                              />
+                            </div>
                           </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Rate (₹)</label>
+                          <div className="space-y-2 animate-in fade-in duration-300">
+                            <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Rate (₹ per {unitMain})</label>
                             <Input 
                               type="number" 
                               value={editForm.rate === 0 ? '' : editForm.rate}
@@ -312,6 +309,16 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                               className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
                             />
                           </div>
+                        </>
+                      ) : (
+                        <div className="space-y-2 animate-in fade-in duration-300">
+                          <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Holiday Reason</label>
+                          <Input 
+                            placeholder="e.g., Member out of town" 
+                            value={editForm.holidayReason || ''}
+                            onChange={e => setEditForm({...editForm, holidayReason: e.target.value})}
+                            className="h-12 rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm"
+                          />
                         </div>
                       )}
 
