@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info, ChevronRight, ChevronLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,13 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
 import { Bar, BarChart, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
@@ -56,7 +63,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     setEditPrices(prices);
   }, [prices]);
 
-  const { productTotals, grandTotal, chartData } = useMemo(() => {
+  const { productTotals, grandTotal, allChartsData } = useMemo(() => {
     const newTotals: Record<ProductType, { qty: number; amount: number }> = {
       Milk: { qty: 0, amount: 0 },
       Paneer: { qty: 0, amount: 0 },
@@ -65,7 +72,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     };
 
     let totalAmount = 0;
-    if (!today) return { productTotals: newTotals, grandTotal: 0, chartData: [] };
+    if (!today) return { productTotals: newTotals, grandTotal: 0, allChartsData: {} as any };
 
     transactions
       .filter(t => t.date === today && !t.isDuplicate)
@@ -78,27 +85,30 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         }
       });
 
-    // Prepare chart data for last 7 days
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const d = subDays(new Date(), 6 - i);
-      const dStr = format(d, 'yyyy-MM-dd');
-      const dailyVolume = transactions
-        .filter(t => t.date === dStr && t.productType === 'Milk' && !t.isDuplicate)
-        .reduce((sum, t) => sum + (t.quantityMain || 0) + (t.quantitySub || 0) / 1000, 0);
-      
-      return {
-        date: format(d, 'EEE'),
-        volume: dailyVolume
-      };
+    const products: ProductType[] = ['Milk', 'Paneer', 'Ghee', 'Dahi'];
+    const allData: Record<string, { date: string, volume: number }[]> = {};
+
+    products.forEach(p => {
+      allData[p] = Array.from({ length: 7 }, (_, i) => {
+        const d = subDays(new Date(), 6 - i);
+        const dStr = format(d, 'yyyy-MM-dd');
+        const dailyVolume = transactions
+          .filter(t => t.date === dStr && t.productType === p && !t.isDuplicate)
+          .reduce((sum, t) => sum + (t.quantityMain || 0) + (t.quantitySub || 0) / 1000, 0);
+        
+        return {
+          date: format(d, 'EEE'),
+          volume: dailyVolume
+        };
+      });
     });
 
-    return { productTotals: newTotals, grandTotal: totalAmount, chartData: last7Days };
+    return { productTotals: newTotals, grandTotal: totalAmount, allChartsData: allData };
   }, [transactions, today]);
 
   const handleAiPrediction = async () => {
     setIsAiLoading(true);
     try {
-      // Prepare historical data for AI
       const products: ProductType[] = ['Milk', 'Paneer', 'Ghee', 'Dahi'];
       const historicalConsumption = products.map(p => {
         const dailyVolumes = Array.from({ length: 7 }, (_, i) => {
@@ -132,10 +142,10 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   };
 
   const productMeta = [
-    { name: 'Milk', type: 'Milk' as ProductType, icon: Milk, color: 'text-primary', bg: 'bg-primary/10' },
-    { name: 'Paneer', type: 'Paneer' as ProductType, icon: Package, color: 'text-orange-500', bg: 'bg-orange-50' },
-    { name: 'Ghee', type: 'Ghee' as ProductType, icon: Droplets, color: 'text-yellow-600', bg: 'bg-yellow-50' },
-    { name: 'Dahi', type: 'Dahi' as ProductType, icon: ShoppingBasket, color: 'text-blue-400', bg: 'bg-blue-50' },
+    { name: 'Milk', type: 'Milk' as ProductType, icon: Milk, color: 'text-primary', chartColor: "hsl(var(--primary))", bg: 'bg-primary/10' },
+    { name: 'Paneer', type: 'Paneer' as ProductType, icon: Package, color: 'text-orange-500', chartColor: "#f97316", bg: 'bg-orange-50' },
+    { name: 'Ghee', type: 'Ghee' as ProductType, icon: Droplets, color: 'text-yellow-600', chartColor: "#ca8a04", bg: 'bg-yellow-50' },
+    { name: 'Dahi', type: 'Dahi' as ProductType, icon: ShoppingBasket, color: 'text-blue-400', chartColor: "#60a5fa", bg: 'bg-blue-50' },
   ];
 
   const quickActions = [
@@ -149,7 +159,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
 
   return (
     <div className="px-4 py-8 space-y-8 animate-in fade-in duration-500">
-      {/* Header Section */}
       <section>
         <div className="flex items-center justify-between mb-6 px-1">
           <div>
@@ -206,31 +215,48 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </div>
       </section>
 
-      {/* Weekly Trend Chart */}
-      <section>
-        <Card className="border-none shadow-sm rounded-[2rem] bg-white p-6 overflow-hidden">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center space-x-2">
-              <BarChart3 className="w-5 h-5 text-primary" />
-              <h3 className="font-headline font-black text-sm tracking-tight">Milk Volume Trend</h3>
-            </div>
-            <Badge variant="outline" className="rounded-full px-3 py-1 text-[10px] font-bold border-primary/10">Last 7 Days</Badge>
+      <section className="relative group/charts">
+        <div className="flex items-center justify-between mb-4 px-1">
+          <div className="flex items-center space-x-2">
+            <BarChart3 className="w-5 h-5 text-primary" />
+            <h3 className="font-headline font-black text-sm tracking-tight">Product Trends</h3>
           </div>
-          <div className="h-[180px] w-full">
-            <ChartContainer config={{ volume: { label: "Liters", color: "hsl(var(--primary))" } }}>
-              <BarChart data={chartData}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.1} />
-                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700 }} dy={10} />
-                <YAxis hide />
-                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                <Bar dataKey="volume" fill="var(--color-volume)" radius={[4, 4, 4, 4]} barSize={20} />
-              </BarChart>
-            </ChartContainer>
+          <Badge variant="outline" className="rounded-full px-3 py-1 text-[10px] font-bold border-primary/10">Last 7 Days</Badge>
+        </div>
+
+        <Carousel className="w-full">
+          <CarouselContent className="-ml-4">
+            {productMeta.map((p) => (
+              <CarouselItem key={p.type} className="pl-4 basis-full">
+                <Card className="border-none shadow-sm rounded-[2rem] bg-white p-6 overflow-hidden">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center space-x-2">
+                      <p.icon className={cn("w-4 h-4", p.color)} />
+                      <span className="text-xs font-black uppercase tracking-widest">{p.name} Volume</span>
+                    </div>
+                  </div>
+                  <div className="h-[180px] w-full">
+                    <ChartContainer config={{ volume: { label: p.type === 'Milk' ? 'Liters' : 'Kilograms', color: p.chartColor } }}>
+                      <BarChart data={allChartsData[p.type]}>
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.1} />
+                        <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontBold: 700 }} dy={10} />
+                        <YAxis hide />
+                        <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                        <Bar dataKey="volume" fill={`var(--color-volume)`} radius={[4, 4, 4, 4]} barSize={20} />
+                      </BarChart>
+                    </ChartContainer>
+                  </div>
+                </Card>
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+          <div className="flex justify-center mt-4 gap-2 md:hidden">
+            <CarouselPrevious className="relative inset-0 translate-y-0 h-8 w-8" />
+            <CarouselNext className="relative inset-0 translate-y-0 h-8 w-8" />
           </div>
-        </Card>
+        </Carousel>
       </section>
 
-      {/* Smart Stock Predictor (AI) */}
       <section>
         <Card className="border-none shadow-xl rounded-[2.5rem] bg-gradient-to-br from-indigo-600 to-primary text-white overflow-hidden relative">
           <div className="absolute top-0 right-0 opacity-10 p-4">
@@ -274,7 +300,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </Card>
       </section>
 
-      {/* Main Actions */}
       <section className="relative">
         <div className="flex items-center space-x-2 mb-4 px-1">
           <LayoutGrid className="w-5 h-5 text-primary" />
@@ -318,7 +343,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </div>
       </section>
 
-      {/* Consolidated Summary Card */}
       <section>
         <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden bg-white/50 backdrop-blur-sm border border-white/20">
           <CardContent className="p-0">
