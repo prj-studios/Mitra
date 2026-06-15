@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Check, ArrowLeft, ChevronUp, ChevronDown, Phone, MapPin, User, X, ExternalLink } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, ArrowLeft, ChevronUp, ChevronDown, Phone, MapPin, User, X } from 'lucide-react';
 import { storage, Member } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,7 +30,6 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
     const loadedMembers = storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder);
     setMembers(loadedMembers);
 
-    // If an initial ID is provided for editing, activate edit mode
     if (initialEditingMemberId) {
       const memberToEdit = loadedMembers.find(m => m.id === initialEditingMemberId);
       if (memberToEdit) {
@@ -41,7 +40,6 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
           address: memberToEdit.address 
         });
         
-        // Scroll to the editing card after a short delay
         setTimeout(() => {
           const element = document.getElementById(`member-card-${initialEditingMemberId}`);
           if (element) {
@@ -136,12 +134,6 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
     const updated = newMembers.map((m, i) => ({ ...m, displayOrder: i }));
     storage.saveMembers(activeProfileId, updated);
     setMembers(updated);
-  };
-
-  const openInGoogleMaps = (address: string) => {
-    if (!address) return;
-    const encodedAddress = encodeURIComponent(address);
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodedAddress}`, '_blank');
   };
 
   return (
@@ -277,14 +269,10 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
                       )}
                       
                       {m.address && (
-                        <button 
-                          onClick={() => openInGoogleMaps(m.address!)}
-                          className="flex items-center text-xs text-muted-foreground hover:text-primary transition-colors text-left group"
-                        >
-                          <MapPin className="w-3.5 h-3.5 mr-2 opacity-70 group-hover:opacity-100 group-hover:text-primary" /> 
-                          <span className="flex-1 underline decoration-dotted underline-offset-2">{m.address}</span>
-                          <ExternalLink className="w-2.5 h-2.5 ml-1.5 opacity-0 group-hover:opacity-50 transition-opacity" />
-                        </button>
+                        <div className="flex items-center text-xs text-muted-foreground">
+                          <MapPin className="w-3.5 h-3.5 mr-2 opacity-70" /> 
+                          <span className="flex-1">{m.address}</span>
+                        </div>
                       )}
                     </div>
                     <div className="flex space-x-1">
