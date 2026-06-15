@@ -1,12 +1,13 @@
+
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
-import { format } from 'date-fns';
+import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import {
   Dialog,
   DialogContent,
@@ -14,9 +15,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import { Bar, BarChart, XAxis, YAxis, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { automatedStockSuggestion, type AutomatedStockSuggestionOutput } from '@/ai/flows/automated-stock-suggestion';
 
 interface DashboardProps {
   onNavigate: (view: string, product?: ProductType) => void;
@@ -29,6 +37,8 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [editPrices, setEditPrices] = useState<Prices>(prices);
   const [isMounted, setIsMounted] = useState(false);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<AutomatedStockSuggestionOutput | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -46,7 +56,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     setEditPrices(prices);
   }, [prices]);
 
-  const { productTotals, grandTotal } = useMemo(() => {
+  const { productTotals, grandTotal, chartData } = useMemo(() => {
     const newTotals: Record<ProductType, { qty: number; amount: number }> = {
       Milk: { qty: 0, amount: 0 },
       Paneer: { qty: 0, amount: 0 },
@@ -55,11 +65,10 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     };
 
     let totalAmount = 0;
-
-    if (!today) return { productTotals: newTotals, grandTotal: 0 };
+    if (!today) return { productTotals: newTotals, grandTotal: 0, chartData: [] };
 
     transactions
-      .filter(t => t.date === today)
+      .filter(t => t.date === today && !t.isDuplicate)
       .forEach(t => {
         const type = t.productType as ProductType;
         if (newTotals[type]) {
@@ -69,8 +78,51 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         }
       });
 
-    return { productTotals: newTotals, grandTotal: totalAmount };
+    // Prepare chart data for last 7 days
+    const last7Days = Array.from({ length: 7 }, (_, i) => {
+      const d = subDays(new Date(), 6 - i);
+      const dStr = format(d, 'yyyy-MM-dd');
+      const dailyVolume = transactions
+        .filter(t => t.date === dStr && t.productType === 'Milk' && !t.isDuplicate)
+        .reduce((sum, t) => sum + (t.quantityMain || 0) + (t.quantitySub || 0) / 1000, 0);
+      
+      return {
+        date: format(d, 'EEE'),
+        volume: dailyVolume
+      };
+    });
+
+    return { productTotals: newTotals, grandTotal: totalAmount, chartData: last7Days };
   }, [transactions, today]);
+
+  const handleAiPrediction = async () => {
+    setIsAiLoading(true);
+    try {
+      // Prepare historical data for AI
+      const products: ProductType[] = ['Milk', 'Paneer', 'Ghee', 'Dahi'];
+      const historicalConsumption = products.map(p => {
+        const dailyVolumes = Array.from({ length: 7 }, (_, i) => {
+          const dStr = format(subDays(new Date(), i + 1), 'yyyy-MM-dd');
+          return transactions
+            .filter(t => t.productType === p && t.date === dStr && !t.isDuplicate)
+            .reduce((sum, t) => sum + (t.quantityMain || 0) + (t.quantitySub || 0) / 1000, 0);
+        });
+        return {
+          productName: p,
+          consumption: dailyVolumes,
+          unit: p === 'Milk' ? 'Liters' : 'Kilograms'
+        };
+      });
+
+      const result = await automatedStockSuggestion({ historicalConsumption });
+      setAiSuggestion(result);
+      toast({ title: "AI Analysis Complete", description: "Your weekly inventory plan is ready." });
+    } catch (error) {
+      toast({ variant: "destructive", title: "AI Error", description: "Could not generate suggestion." });
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
 
   const handleSavePrices = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,16 +131,16 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     toast({ title: "Prices Updated", description: "Rates saved locally." });
   };
 
-  const products = [
-    { name: 'Dudh (Milk)', type: 'Milk' as ProductType, icon: Milk, color: 'text-primary', bg: 'bg-primary/10' },
+  const productMeta = [
+    { name: 'Milk', type: 'Milk' as ProductType, icon: Milk, color: 'text-primary', bg: 'bg-primary/10' },
     { name: 'Paneer', type: 'Paneer' as ProductType, icon: Package, color: 'text-orange-500', bg: 'bg-orange-50' },
     { name: 'Ghee', type: 'Ghee' as ProductType, icon: Droplets, color: 'text-yellow-600', bg: 'bg-yellow-50' },
     { name: 'Dahi', type: 'Dahi' as ProductType, icon: ShoppingBasket, color: 'text-blue-400', bg: 'bg-blue-50' },
   ];
 
   const quickActions = [
-    { label: 'Member List', icon: Users, view: 'members', color: 'bg-blue-500' },
-    { label: 'Statements', icon: FileText, view: 'statements', color: 'bg-indigo-500' },
+    { label: 'Route Map', icon: Users, view: 'members', color: 'bg-blue-500' },
+    { label: 'Ledger', icon: FileText, view: 'statements', color: 'bg-indigo-500' },
     { label: 'Accounts', icon: UserCircle, view: 'accounts', color: 'bg-purple-500' },
     { label: 'Import', icon: Download, view: 'import', color: 'bg-slate-500' },
   ];
@@ -97,11 +149,12 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
 
   return (
     <div className="px-4 py-8 space-y-8 animate-in fade-in duration-500">
+      {/* Header Section */}
       <section>
         <div className="flex items-center justify-between mb-6 px-1">
           <div>
-            <h2 className="text-2xl font-headline font-black text-foreground tracking-tight">Daily Ledger</h2>
-            <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest mt-0.5">Quick Product Selection</p>
+            <h2 className="text-2xl font-headline font-black text-foreground tracking-tight">Daily Shift</h2>
+            <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest mt-0.5">Quick Entry</p>
           </div>
           <Dialog>
             <DialogTrigger asChild>
@@ -132,7 +185,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </div>
         
         <div className="grid grid-cols-2 gap-4">
-          {products.map((p) => (
+          {productMeta.map((p) => (
             <Card 
               key={p.name} 
               className="border-none shadow-sm hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 cursor-pointer overflow-hidden group" 
@@ -147,25 +200,91 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                 </div>
                 <h3 className="font-headline font-black text-sm tracking-tight">{p.name}</h3>
                 <p className="text-[10px] font-black text-muted-foreground/60 mt-1 uppercase tracking-widest">₹{prices[p.type]}/{p.type === 'Milk' ? 'L' : 'Kg'}</p>
-                <div className="mt-4 p-2 bg-muted/30 rounded-full group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                  <ArrowRight className="w-4 h-4" />
-                </div>
               </CardContent>
             </Card>
           ))}
         </div>
       </section>
 
+      {/* Weekly Trend Chart */}
+      <section>
+        <Card className="border-none shadow-sm rounded-[2rem] bg-white p-6 overflow-hidden">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center space-x-2">
+              <BarChart3 className="w-5 h-5 text-primary" />
+              <h3 className="font-headline font-black text-sm tracking-tight">Milk Volume Trend</h3>
+            </div>
+            <Badge variant="outline" className="rounded-full px-3 py-1 text-[10px] font-bold border-primary/10">Last 7 Days</Badge>
+          </div>
+          <div className="h-[180px] w-full">
+            <ChartContainer config={{ volume: { label: "Liters", color: "hsl(var(--primary))" } }}>
+              <BarChart data={chartData}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.1} />
+                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700 }} dy={10} />
+                <YAxis hide />
+                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                <Bar dataKey="volume" fill="var(--color-volume)" radius={[4, 4, 4, 4]} barSize={20} />
+              </BarChart>
+            </ChartContainer>
+          </div>
+        </Card>
+      </section>
+
+      {/* Smart Stock Predictor (AI) */}
+      <section>
+        <Card className="border-none shadow-xl rounded-[2.5rem] bg-gradient-to-br from-indigo-600 to-primary text-white overflow-hidden relative">
+          <div className="absolute top-0 right-0 opacity-10 p-4">
+            <Sparkles className="w-24 h-24" />
+          </div>
+          <CardContent className="p-8">
+            <div className="flex items-center space-x-2 mb-4">
+              <Sparkles className="w-5 h-5 text-yellow-300" />
+              <h3 className="font-headline font-black text-xl tracking-tight">Mitra AI Stock Plan</h3>
+            </div>
+            <p className="text-white/70 text-xs font-medium mb-6">Let AI predict your inventory needs based on historical consumption patterns.</p>
+            
+            {!aiSuggestion ? (
+              <Button 
+                onClick={handleAiPrediction} 
+                disabled={isAiLoading}
+                className="w-full h-14 rounded-2xl bg-white text-primary hover:bg-white/90 font-black shadow-lg"
+              >
+                {isAiLoading ? "AI analyzing patterns..." : "Generate Stock Suggestion"}
+              </Button>
+            ) : (
+              <div className="space-y-4 animate-in fade-in zoom-in-95">
+                <div className="grid grid-cols-2 gap-3">
+                  {aiSuggestion.suggestedStock.map((item, idx) => (
+                    <div key={idx} className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
+                      <p className="text-[10px] font-black uppercase text-white/60 mb-1">{item.productName}</p>
+                      <p className="text-lg font-black">{item.suggestedQuantity} <span className="text-xs font-medium">{item.unit}</span></p>
+                    </div>
+                  ))}
+                </div>
+                <div className="p-4 bg-yellow-400/20 rounded-2xl border border-yellow-400/20">
+                  <p className="text-[10px] text-yellow-300 font-bold flex items-center mb-1">
+                    <Info className="w-3 h-3 mr-1" /> REASONING
+                  </p>
+                  <p className="text-xs font-medium text-white/90">{aiSuggestion.suggestedStock[0]?.reasoning || "Based on your rising weekly trends."}</p>
+                </div>
+                <Button variant="ghost" className="w-full text-white/60 hover:text-white" onClick={() => setAiSuggestion(null)}>Reset Plan</Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Main Actions */}
       <section className="relative">
         <div className="flex items-center space-x-2 mb-4 px-1">
           <LayoutGrid className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-headline font-black text-foreground">Management Console</h2>
+          <h2 className="text-xl font-headline font-black text-foreground">Console</h2>
         </div>
         
         <div className="grid grid-cols-1 gap-4">
           <Button 
             variant="default" 
-            className="w-full h-20 rounded-[2rem] bg-accent hover:bg-accent/90 text-white shadow-xl shadow-accent/20 transition-all hover:scale-[1.01] active:scale-[0.97] group" 
+            className="w-full h-20 rounded-[2rem] bg-accent hover:bg-accent/90 text-white shadow-xl shadow-accent/20 transition-all group" 
             onClick={() => onNavigate('payments')}
           >
             <div className="flex items-center justify-between w-full px-4">
@@ -174,8 +293,8 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                   <IndianRupee className="w-7 h-7" />
                 </div>
                 <div className="text-left">
-                  <p className="font-black text-xl tracking-tight">Record Payment</p>
-                  <p className="text-[10px] font-bold text-white/70 uppercase tracking-widest">Deposit to member wallet</p>
+                  <p className="font-black text-xl tracking-tight">Record Deposit</p>
+                  <p className="text-[10px] font-bold text-white/70 uppercase tracking-widest">Add to member wallet</p>
                 </div>
               </div>
               <ArrowRight className="w-6 h-6 opacity-40 group-hover:translate-x-1 transition-transform" />
@@ -187,7 +306,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
               <button
                 key={action.label}
                 onClick={() => onNavigate(action.view)}
-                className="flex flex-col items-center justify-center p-5 bg-white border border-primary/5 rounded-[2rem] shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all group"
+                className="flex flex-col items-center justify-center p-5 bg-white border border-primary/5 rounded-[2rem] shadow-sm hover:shadow-md transition-all group"
               >
                 <div className={cn("p-4 rounded-2xl mb-3 text-white transition-transform group-hover:scale-110", action.color)}>
                   <action.icon className="w-6 h-6" />
@@ -199,13 +318,14 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </div>
       </section>
 
+      {/* Consolidated Summary Card */}
       <section>
         <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden bg-white/50 backdrop-blur-sm border border-white/20">
           <CardContent className="p-0">
             <div className="p-8">
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-primary font-headline font-black text-xl tracking-tight">Shift Summary</h3>
-                <Badge className="bg-primary/10 text-primary hover:bg-primary/10 border-none font-black text-[10px] rounded-full px-3 py-1 uppercase tracking-widest">
+                <h3 className="text-primary font-headline font-black text-xl tracking-tight">Shift Ledger</h3>
+                <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full px-3 py-1 uppercase tracking-widest">
                   {today ? format(new Date(), 'dd MMM') : '...'}
                 </Badge>
               </div>
@@ -239,16 +359,16 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                   <TrendingUp className="w-7 h-7 text-white" />
                 </div>
                 <div>
-                  <span className="block text-[10px] font-black text-white/60 uppercase tracking-widest">Consolidated</span>
-                  <span className="text-xl font-black text-white tracking-tight uppercase">Shift Value</span>
+                  <span className="block text-[10px] font-black text-white/60 uppercase tracking-widest">Estimated</span>
+                  <span className="text-xl font-black text-white tracking-tight uppercase">Earnings</span>
                 </div>
               </div>
               
               <div className="text-right z-10">
                 <div className="flex flex-col items-end">
-                  <span className="text-[10px] font-black text-white/60 uppercase tracking-widest mb-1">Grand Total</span>
+                  <span className="text-[10px] font-black text-white/60 uppercase tracking-widest mb-1">Total Value</span>
                   <span className="text-4xl font-black text-white tracking-tighter filter drop-shadow-lg">
-                    ₹{grandTotal.toFixed(2)}
+                    ₹{grandTotal.toFixed(0)}
                   </span>
                 </div>
               </div>

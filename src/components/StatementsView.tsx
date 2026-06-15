@@ -1,8 +1,9 @@
+
 "use client"
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag, Copy, AlertCircle } from 'lucide-react';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag, Copy, AlertCircle, MessageSquare } from 'lucide-react';
 import { storage, Member, Transaction, ProductType, Payment } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -20,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import jspdf from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { memberAccountSummary, type MemberAccountSummaryOutput } from '@/ai/flows/member-account-summary';
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
   <svg 
@@ -44,6 +46,8 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const [payments, setPayments] = useState<Payment[]>([]);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
+  const [isAiLoading, setIsAiLoading] = useState<string | null>(null);
+  const [aiSummaries, setAiSummaries] = useState<Record<string, MemberAccountSummaryOutput>>({});
   const reportRef = useRef<HTMLDivElement>(null);
   
   const [selectedWeekStart, setSelectedWeekStart] = useState<Date | null>(null);
@@ -54,10 +58,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     setIsMounted(true);
     setSelectedWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }));
     setSelectedMonthStart(startOfMonth(new Date()));
-    setCustomRange({
-      from: subDays(new Date(), 7),
-      to: new Date()
-    });
+    setCustomRange({ from: subDays(new Date(), 7), to: new Date() });
   }, []);
 
   useEffect(() => {
@@ -67,6 +68,36 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       setPayments(storage.getPayments(activeProfileId));
     }
   }, [activeProfileId, isMounted]);
+
+  const handleAiReview = async (memberData: any) => {
+    setIsAiLoading(memberData.id);
+    try {
+      const input = {
+        memberId: memberData.name,
+        transactions: [
+          ...memberData.transactions.map((t: Transaction) => ({
+            type: 'consumption' as const,
+            date: t.date,
+            description: t.productType,
+            amount: t.totalAmount,
+            milkQuantityLiters: t.productType === 'Milk' ? (t.quantityMain + t.quantitySub / 1000) : undefined
+          })),
+          ...memberData.memberPayments.map((p: Payment) => ({
+            type: 'payment' as const,
+            date: p.date,
+            description: p.note || 'Payment',
+            amount: p.amount
+          }))
+        ]
+      };
+      const result = await memberAccountSummary(input);
+      setAiSummaries(prev => ({ ...prev, [memberData.id]: result }));
+    } catch (error) {
+      toast({ variant: "destructive", title: "AI Assistant Error", description: "Could not generate summary." });
+    } finally {
+      setIsAiLoading(null);
+    }
+  };
 
   const getAggregatedData = (start: Date, end: Date) => {
     if (!members.length) return [];
@@ -90,7 +121,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       
       const productSummary = memberTxs.reduce((acc, t) => {
         if (!acc[t.productType]) acc[t.productType] = { qty: 0, amount: 0, holidays: 0 };
-        // Only count non-duplicate amounts for the main summary totals
         if (!t.isDuplicate) {
           acc[t.productType].qty += (t.quantityMain || 0) + (t.quantitySub || 0) / 1000;
           acc[t.productType].amount += t.totalAmount;
@@ -138,9 +168,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
 
   const monthRanges = useMemo(() => {
     if (!isMounted) return [];
-    return Array.from({ length: 12 }, (_, i) => {
-      return startOfMonth(subMonths(new Date(), i));
-    });
+    return Array.from({ length: 12 }, (_, i) => startOfMonth(subMonths(new Date(), i)));
   }, [isMounted]);
 
   const createStatementPdf = (memberData: any, periodLabel: string) => {
@@ -150,189 +178,91 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     doc.setFontSize(22);
     doc.setTextColor(23, 109, 186);
     doc.text('Milk Mitra Statement', pageWidth / 2, 20, { align: 'center' });
-    
     doc.setFontSize(12);
     doc.setTextColor(100);
-    doc.text(`Statement Period: ${periodLabel}`, pageWidth / 2, 28, { align: 'center' });
-
+    doc.text(`Period: ${periodLabel}`, pageWidth / 2, 28, { align: 'center' });
     doc.setDrawColor(23, 109, 186);
     doc.line(20, 32, pageWidth - 20, 32);
 
     doc.setFontSize(14);
     doc.setTextColor(0);
     doc.setFont('helvetica', 'bold');
-    doc.text('Member Details:', 20, 42);
-    doc.setFont('helvetica', 'normal');
+    doc.text('Member:', 20, 42);
     doc.setFontSize(12);
-    doc.text(`Name: ${memberData.name}`, 20, 48);
-    if (memberData.mobile) doc.text(`Mobile: ${memberData.mobile}`, 20, 54);
-    if (memberData.address) doc.text(`Address: ${memberData.address}`, 20, 60);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${memberData.name}`, 45, 42);
+    if (memberData.mobile) doc.text(`Contact: ${memberData.mobile}`, 20, 48);
 
-    let currentY = 70;
-
+    let currentY = 60;
     if (memberData.transactions.length > 0) {
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Consumption Ledger:', 20, currentY);
-      currentY += 10;
-
-      const groupedTxs: Record<string, Transaction[]> = memberData.transactions.reduce((acc: any, t: Transaction) => {
-        if (!acc[t.productType]) acc[t.productType] = [];
-        acc[t.productType].push(t);
-        return acc;
-      }, {});
-
-      Object.entries(groupedTxs).forEach(([type, txs]: [string, any[]]) => {
-        if (currentY > 240) { doc.addPage(); currentY = 20; }
-        doc.setFontSize(11);
-        doc.setTextColor(23, 109, 186);
-        doc.text(`${type} Summary`, 20, currentY);
-        currentY += 5;
-
-        const unit = type === 'Milk' ? 'Liter' : 'Kilogram';
-        const subUnit = type === 'Milk' ? 'Milliliter' : 'Gram';
-
-        const tableData = txs.map(t => [
-          `${format(new Date(t.date), 'dd MMM')}${t.isDuplicate ? ' (Dup)' : ''}`,
-          t.isHoliday ? `Holiday (${t.holidayReason || 'N/A'})` : `${t.quantityMain} ${unit} ${t.quantitySub} ${subUnit}`,
-          t.isHoliday ? '-' : `Rs. ${t.rate.toFixed(2)}`,
-          `Rs. ${t.totalAmount.toFixed(2)}`
-        ]);
-
-        autoTable(doc, {
-          startY: currentY,
-          head: [['Date', 'Quantity', 'Rate', 'Amount']],
-          body: tableData,
-          theme: 'striped',
-          headStyles: { fillColor: [23, 109, 186], textColor: [255, 255, 255] },
-          margin: { left: 20, right: 20 },
-          styles: { fontSize: 9 },
-        });
-        currentY = (doc as any).lastAutoTable.finalY + 15;
-      });
-    }
-
-    if (memberData.memberPayments.length > 0) {
-      if (currentY > 240) { doc.addPage(); currentY = 20; }
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(0);
-      doc.text('Payments Received:', 20, currentY);
-      currentY += 10;
-
-      const paymentData = memberData.memberPayments.map((p: Payment) => [
-        `${format(new Date(p.date), 'dd MMM yyyy')}${p.isDuplicate ? ' (Dup)' : ''}`,
-        p.mode || 'Cash',
-        p.note || '-',
-        `Rs. ${p.amount.toFixed(2)}`
+      const tableData = memberData.transactions.map((t: Transaction) => [
+        format(new Date(t.date), 'dd MMM'),
+        t.productType,
+        t.isHoliday ? 'Holiday' : `${t.quantityMain}.${t.quantitySub}`,
+        `Rs. ${t.rate}`,
+        `Rs. ${t.totalAmount.toFixed(0)}`
       ]);
-
       autoTable(doc, {
         startY: currentY,
-        head: [['Date', 'Mode', 'Note', 'Amount']],
-        body: paymentData,
-        theme: 'grid',
-        headStyles: { fillColor: [76, 176, 114], textColor: [255, 255, 255] },
-        margin: { left: 20, right: 20 },
-        styles: { fontSize: 10 },
+        head: [['Date', 'Product', 'Qty', 'Rate', 'Amt']],
+        body: tableData,
+        theme: 'striped',
+        headStyles: { fillColor: [23, 109, 186] },
       });
-      currentY = (doc as any).lastAutoTable.finalY + 20;
+      currentY = (doc as any).lastAutoTable.finalY + 15;
     }
 
-    if (currentY > 240) { doc.addPage(); currentY = 20; }
-    doc.setDrawColor(200);
-    doc.line(20, currentY - 5, pageWidth - 20, currentY - 5);
-    doc.setFontSize(11);
-    doc.setTextColor(100);
-    doc.text(`Total Consumption: Rs. ${memberData.totalConsumption.toFixed(2)}`, pageWidth - 20, currentY, { align: 'right' });
-    doc.text(`Total Deposited: Rs. ${memberData.totalDeposited.toFixed(2)}`, pageWidth - 20, currentY + 6, { align: 'right' });
-    
-    doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(memberData.pendingBalance > 0 ? 200 : 76, memberData.pendingBalance > 0 ? 0 : 176, memberData.pendingBalance > 0 ? 0 : 114);
-    doc.text(`${memberData.pendingBalance > 0 ? 'Pending' : 'Advance'}: Rs. ${Math.abs(memberData.pendingBalance).toFixed(2)}`, pageWidth - 20, currentY + 18, { align: 'right' });
-
-    doc.setFontSize(10);
-    doc.setTextColor(150);
-    doc.text('Generated by Milk Mitra - RJ Studios', pageWidth / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' });
+    doc.text(`Total Bill: Rs. ${memberData.totalConsumption.toFixed(0)}`, pageWidth - 20, currentY, { align: 'right' });
+    doc.text(`Paid: Rs. ${memberData.totalDeposited.toFixed(0)}`, pageWidth - 20, currentY + 7, { align: 'right' });
+    doc.text(`Balance: Rs. ${memberData.pendingBalance.toFixed(0)}`, pageWidth - 20, currentY + 14, { align: 'right' });
 
     return doc;
   };
 
   const handleDownloadPdf = (memberData: any, periodLabel: string) => {
     const doc = createStatementPdf(memberData, periodLabel);
-    doc.save(`${memberData.name}_Statement_${format(new Date(), 'yyyyMMdd')}.pdf`);
-    toast({ title: "PDF Generated", description: `Statement for ${memberData.name} is ready.` });
+    doc.save(`${memberData.name}_Statement.pdf`);
+    toast({ title: "PDF Ready" });
   };
 
-  const handleExportJson = (data: any[], periodLabel: string) => {
-    const jsonString = JSON.stringify(data, null, 2);
-    const blob = new Blob([jsonString], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `MilkMitra_Report_${periodLabel.replace(/ /g, '_')}_${format(new Date(), 'yyyyMMdd')}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast({ title: "JSON Exported", description: "Report data downloaded successfully." });
-  };
-
-  const handleExportExcel = (data: any[], periodLabel: string) => {
-    const worksheet = XLSX.utils.json_to_sheet(data.map(m => ({
-      Name: m.name,
-      Mobile: m.mobile || '',
-      Address: m.address || '',
-      Total_Consumption: m.totalConsumption,
-      Total_Deposited: m.totalDeposited,
-      Current_Balance: m.pendingBalance,
-      Status: m.pendingBalance > 0 ? 'Due' : 'Advance',
-      Transactions_Count: m.txCount
-    })));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Financial Report");
-    XLSX.writeFile(workbook, `MilkMitra_Report_${periodLabel.replace(/ /g, '_')}.xlsx`);
-    toast({ title: "Excel Exported", description: "Financial summary saved to spreadsheet." });
-  };
-
-  const handleWhatsAppShare = async (memberData: any, periodLabel: string) => {
+  const handleWhatsAppShare = (memberData: any, periodLabel: string) => {
     if (!memberData.mobile) {
-      toast({ variant: "destructive", title: "Mobile Missing", description: "Please add a mobile number." });
+      toast({ variant: "destructive", title: "Missing Mobile" });
       return;
     }
-
-    const message = encodeURIComponent(
-      `*Milk Mitra Statement*\n\nHi ${memberData.name},\nYour account summary for *${periodLabel}*:\n\n` +
-      `📦 *Consumption:* ₹${memberData.totalConsumption.toFixed(2)}\n` +
-      `💰 *Payments:* ₹${memberData.totalDeposited.toFixed(2)}\n` +
-      `📑 *${memberData.pendingBalance > 0 ? 'Pending Due' : 'Advance Credit'}:* ₹${Math.abs(memberData.pendingBalance).toFixed(2)}\n\n` +
-      `Generated by RJ Studios.`
-    );
-
-    window.open(`https://wa.me/91${memberData.mobile}?text=${message}`, '_blank');
+    const msg = encodeURIComponent(`*Milk Mitra Statement*\n\nMember: ${memberData.name}\nPeriod: ${periodLabel}\n\nConsumption: ₹${memberData.totalConsumption}\nPaid: ₹${memberData.totalDeposited}\n*Balance: ₹${memberData.pendingBalance}*`);
+    window.open(`https://wa.me/91${memberData.mobile}?text=${msg}`, '_blank');
   };
 
   const renderContent = (data: any[], title: string, periodLabel: string) => (
     <div className="space-y-6" ref={reportRef}>
       <div className="flex items-center justify-between px-1">
-        <div className="space-y-1">
+        <div>
           <h3 className="text-xl font-headline font-black text-primary">{title}</h3>
-          <p className="text-xs text-muted-foreground font-medium flex items-center">
-            <Users className="w-3 h-3 mr-1" /> {data.length} Members tracked
-          </p>
+          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">{data.length} Members</p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="rounded-xl border-primary/20 text-primary h-10 px-4 bg-white/50 backdrop-blur-sm">
+            <Button variant="outline" size="sm" className="rounded-xl border-primary/20 text-primary h-10 px-4">
               <Download className="w-4 h-4 mr-2" /> Export
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-2xl">
-            <DropdownMenuItem className="py-3 px-4 cursor-pointer" onClick={() => handleExportExcel(data, periodLabel)}>
+            <DropdownMenuItem className="py-3 px-4 cursor-pointer" onClick={() => {
+              const worksheet = XLSX.utils.json_to_sheet(data.map(m => ({ Name: m.name, Consumption: m.totalConsumption, Paid: m.totalDeposited, Balance: m.pendingBalance })));
+              const workbook = XLSX.utils.book_new();
+              XLSX.utils.book_append_sheet(workbook, worksheet, "Financials");
+              XLSX.writeFile(workbook, `MilkMitra_Report.xlsx`);
+            }}>
               <FileSpreadsheet className="w-4 h-4 mr-3 text-emerald-600" /> Excel (.xlsx)
             </DropdownMenuItem>
-            <DropdownMenuItem className="py-3 px-4 cursor-pointer" onClick={() => handleExportJson(data, periodLabel)}>
+            <DropdownMenuItem className="py-3 px-4 cursor-pointer" onClick={() => {
+              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url; a.download = 'MilkMitra_Data.json'; a.click();
+            }}>
               <FileJson className="w-4 h-4 mr-3 text-amber-600" /> JSON (.json)
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -340,134 +270,76 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       </div>
 
       <div className="space-y-4">
-        {data.length === 0 ? (
-          <div className="py-20 text-center space-y-3 bg-white/50 rounded-3xl border border-dashed border-primary/20">
-            <div className="p-4 bg-primary/5 rounded-full w-fit mx-auto">
-              <TrendingUp className="w-8 h-8 text-primary/30" />
-            </div>
-            <p className="text-muted-foreground font-bold">No active data for this period.</p>
-          </div>
-        ) : data.map(m => (
-          <Card 
-            key={m.id} 
-            className={`border-none shadow-sm rounded-3xl overflow-hidden transition-all duration-500 ${expandedMember === m.id ? 'ring-2 ring-primary ring-offset-4' : 'hover:shadow-md'}`}
-          >
+        {data.map(m => (
+          <Card key={m.id} className={cn("border-none shadow-sm rounded-3xl overflow-hidden transition-all duration-300", expandedMember === m.id ? 'ring-2 ring-primary ring-offset-2' : '')}>
             <CardContent className="p-0">
-              <div 
-                className="flex items-center justify-between p-6 cursor-pointer group" 
-                onClick={() => setExpandedMember(expandedMember === m.id ? null : m.id)}
-              >
+              <div className="p-6 cursor-pointer flex items-center justify-between" onClick={() => setExpandedMember(expandedMember === m.id ? null : m.id)}>
                 <div className="flex items-center space-x-4">
-                  <div className="w-12 h-12 rounded-2xl bg-primary/5 flex items-center justify-center text-primary font-black text-xl">
-                    {m.name.charAt(0)}
-                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-primary/5 flex items-center justify-center text-primary font-black text-xl">{m.name.charAt(0)}</div>
                   <div>
-                    <h4 className="font-headline font-black text-lg text-foreground group-hover:text-primary transition-colors">{m.name}</h4>
+                    <h4 className="font-headline font-black text-lg">{m.name}</h4>
                     <p className={`text-[10px] font-black uppercase tracking-widest ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
-                      {m.pendingBalance > 0 ? 'Pending' : 'Advance'}
+                      {m.pendingBalance > 0 ? 'Due' : 'Advance'}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center space-x-6">
-                  <div className="text-right">
-                    <p className={`text-xl font-black ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
-                      ₹{Math.abs(m.pendingBalance).toFixed(0)}
-                    </p>
-                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Balance</p>
-                  </div>
-                  <div className={`p-2 rounded-xl transition-all duration-300 ${expandedMember === m.id ? 'bg-primary text-white rotate-180' : 'bg-primary/5 text-primary'}`}>
-                    <ChevronDown className="w-5 h-5" />
-                  </div>
+                <div className="text-right">
+                  <p className={`text-xl font-black ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>₹{Math.abs(m.pendingBalance).toFixed(0)}</p>
+                  <ChevronDown className={cn("w-5 h-5 ml-auto mt-1 transition-transform", expandedMember === m.id && "rotate-180")} />
                 </div>
               </div>
 
               {expandedMember === m.id && (
-                <div className="px-6 pb-6 animate-in slide-in-from-top-4 duration-500">
+                <div className="px-6 pb-6 animate-in slide-in-from-top-4">
                   <div className="h-px bg-primary/5 w-full mb-6" />
                   
-                  <div className="grid grid-cols-2 gap-3 mb-6">
-                    <Button 
-                      className="bg-primary hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] transition-all text-white rounded-2xl h-14 font-black shadow-lg shadow-primary/20"
-                      onClick={() => handleDownloadPdf(m, periodLabel)}
-                    >
-                      <FileDown className="w-5 h-5 mr-2" /> PDF Statement
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:scale-[1.02] active:scale-[0.98] transition-all rounded-2xl h-14 font-black" 
-                      onClick={() => handleWhatsAppShare(m, periodLabel)}
-                    >
-                      <WhatsAppIcon className="w-5 h-5 mr-2" /> Share
-                    </Button>
-                  </div>
-
-                  <div className="space-y-4 mb-6">
-                    <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
-                      <ShoppingBag className="w-3 h-3 mr-2" /> Product Consumption
-                    </h5>
-                    <div className="grid grid-cols-1 gap-4">
-                      {Object.entries(m.productSummary).map(([productType, summary]: [string, any]) => {
-                        const productTxs = m.transactions.filter((t: Transaction) => t.productType === productType);
-                        return (
-                          <div key={productType} className="space-y-2">
-                            <div className="flex items-center justify-between p-3 bg-primary/5 rounded-2xl border border-primary/5">
-                              <div>
-                                <p className="text-xs font-black text-foreground">{productType}</p>
-                                <p className="text-[10px] text-muted-foreground font-bold">
-                                  {summary.qty.toFixed(2)} {productType === 'Milk' ? 'L' : 'Kg'} 
-                                  {summary.holidays > 0 && ` (${summary.holidays} Holidays)`}
-                                </p>
-                              </div>
-                              <p className="font-black text-primary">₹{summary.amount.toFixed(2)}</p>
-                            </div>
-                            
-                            {/* Render individual transactions, highlighting duplicates */}
-                            <div className="ml-4 space-y-1">
-                              {productTxs.map((t: Transaction) => (
-                                <div key={t.id} className={cn(
-                                  "flex items-center justify-between text-[10px] px-3 py-1.5 rounded-lg",
-                                  t.isDuplicate ? "bg-amber-50 border border-amber-100 italic" : "bg-muted/30"
-                                )}>
-                                  <div className="flex items-center space-x-2">
-                                    {t.isDuplicate && <Copy className="w-3 h-3 text-amber-600" />}
-                                    <span className="font-bold">{format(new Date(t.date), 'dd MMM')}</span>
-                                    {t.isDuplicate && (
-                                      <Badge variant="outline" className="h-4 px-1 text-[8px] border-amber-200 text-amber-700 bg-amber-100/50 uppercase">Duplicate Entry</Badge>
-                                    )}
-                                  </div>
-                                  <span className={cn(t.isDuplicate && "text-amber-700 font-bold")}>₹{t.totalAmount.toFixed(2)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 mb-4">
-                    <div className="bg-primary/5 rounded-3xl p-5 border border-primary/10">
-                      <h5 className="text-[10px] font-black uppercase tracking-widest text-primary mb-4 flex items-center">
-                        <Wallet className="w-3 h-3 mr-2" /> Financial Status
-                      </h5>
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs font-bold text-muted-foreground">Total Consumption</span>
-                          <span className="font-black">₹{m.totalConsumption.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs font-bold text-muted-foreground">Deposited Amount</span>
-                          <span className="font-black text-accent">₹{m.totalDeposited.toFixed(2)}</span>
-                        </div>
-                        <div className="h-px bg-primary/10 w-full" />
-                        <div className="flex justify-between items-center pt-1">
-                          <span className="text-sm font-black text-foreground">Current Balance</span>
-                          <span className={`text-lg font-black ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
-                            ₹{Math.abs(m.pendingBalance).toFixed(2)}
-                            <span className="text-[10px] ml-1 uppercase">{m.pendingBalance > 0 ? 'Due' : 'Credit'}</span>
-                          </span>
-                        </div>
+                  {/* Mitra AI Account Review */}
+                  <div className="mb-6 p-5 bg-gradient-to-br from-primary/5 to-indigo-50 rounded-3xl border border-primary/10">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center space-x-2">
+                        <Sparkles className="w-4 h-4 text-primary" />
+                        <h5 className="text-xs font-black uppercase tracking-widest text-primary">Mitra AI Review</h5>
                       </div>
+                      <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        onClick={() => handleAiReview(m)} 
+                        disabled={!!isAiLoading}
+                        className="h-8 rounded-full text-xs font-bold text-primary hover:bg-primary/10"
+                      >
+                        {isAiLoading === m.id ? "Analyzing..." : aiSummaries[m.id] ? "Refresh" : "Ask AI Review"}
+                      </Button>
+                    </div>
+                    {aiSummaries[m.id] ? (
+                      <p className="text-xs font-medium text-foreground/80 italic leading-relaxed">"{aiSummaries[m.id].summaryText}"</p>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground font-medium">Click above for a personalized AI summary of this member's standing.</p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mb-6">
+                    <Button className="bg-primary text-white rounded-2xl h-12 font-black shadow-lg" onClick={() => handleDownloadPdf(m, periodLabel)}>
+                      <FileDown className="w-4 h-4 mr-2" /> PDF
+                    </Button>
+                    <Button variant="outline" className="border-emerald-200 text-emerald-700 rounded-2xl h-12 font-black" onClick={() => handleWhatsAppShare(m, periodLabel)}>
+                      <WhatsAppIcon className="w-4 h-4 mr-2" /> WhatsApp
+                    </Button>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
+                      <ShoppingBag className="w-3 h-3 mr-2" /> Breakdown
+                    </h5>
+                    <div className="grid grid-cols-1 gap-2">
+                      {Object.entries(m.productSummary).map(([type, s]: [string, any]) => (
+                        <div key={type} className="flex justify-between items-center p-3 bg-primary/5 rounded-2xl border border-primary/5">
+                          <div>
+                            <p className="text-[10px] font-black">{type}</p>
+                            <p className="text-[9px] text-muted-foreground font-bold">{s.qty.toFixed(1)} {type === 'Milk' ? 'L' : 'Kg'}</p>
+                          </div>
+                          <p className="font-black text-primary text-xs">₹{s.amount.toFixed(0)}</p>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -485,83 +357,64 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     <div className="flex flex-col min-h-screen bg-background pb-24">
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-primary/5 px-4 py-4">
         <div className="flex items-center space-x-3">
-          {onBack && (
-            <Button variant="ghost" size="icon" className="text-primary h-10 w-10 rounded-full hover:bg-primary/5" onClick={onBack}>
-              <ArrowLeft className="w-6 h-6" />
-            </Button>
-          )}
-          <h2 className="text-2xl font-headline font-black text-primary">Financial Reports</h2>
+          {onBack && <Button variant="ghost" size="icon" className="text-primary h-10 w-10 rounded-full" onClick={onBack}><ArrowLeft className="w-6 h-6" /></Button>}
+          <h2 className="text-2xl font-headline font-black text-primary">Route Analysis</h2>
         </div>
       </div>
 
       <div className="px-4 pt-6">
         <Tabs defaultValue="weekly" className="w-full">
           <TabsList className="grid grid-cols-3 w-full h-14 p-1.5 bg-primary/5 rounded-2xl mb-8">
-            <TabsTrigger value="weekly" className="rounded-xl font-black data-[state=active]:bg-white data-[state=active]:text-primary">Weekly</TabsTrigger>
-            <TabsTrigger value="monthly" className="rounded-xl font-black data-[state=active]:bg-white data-[state=active]:text-primary">Monthly</TabsTrigger>
-            <TabsTrigger value="custom" className="rounded-xl font-black data-[state=active]:bg-white data-[state=active]:text-primary">Custom</TabsTrigger>
+            <TabsTrigger value="weekly" className="rounded-xl font-black">Weekly</TabsTrigger>
+            <TabsTrigger value="monthly" className="rounded-xl font-black">Monthly</TabsTrigger>
+            <TabsTrigger value="custom" className="rounded-xl font-black">Custom</TabsTrigger>
           </TabsList>
           
-          <TabsContent value="weekly" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
-            <div className="flex space-x-3 overflow-x-auto pb-4 no-scrollbar px-1">
-              {weekRanges.map((range) => {
-                const isSelected = selectedWeekStart && isSameDay(range.start, selectedWeekStart);
+          <TabsContent value="weekly" className="space-y-8 animate-in fade-in">
+            <div className="flex space-x-3 overflow-x-auto pb-4 no-scrollbar">
+              {weekRanges.map((r) => {
+                const isSelected = selectedWeekStart && isSameDay(r.start, selectedWeekStart);
                 return (
-                  <button 
-                    key={range.start.toISOString()} 
-                    onClick={() => setSelectedWeekStart(range.start)} 
-                    className={`flex flex-col items-center justify-center min-w-[140px] p-4 rounded-3xl transition-all duration-300 border-2 ${
-                      isSelected ? 'bg-primary border-primary text-white shadow-xl scale-105' : 'bg-white border-primary/5 text-muted-foreground'
-                    }`}
-                  >
-                    <span className="text-[10px] uppercase font-black tracking-widest mb-1">{format(range.start, 'MMM yyyy')}</span>
-                    <span className="text-sm font-black whitespace-nowrap">{format(range.start, 'd')} - {format(range.end, 'd')}</span>
+                  <button key={r.start.toISOString()} onClick={() => setSelectedWeekStart(r.start)} className={cn("flex flex-col items-center justify-center min-w-[120px] p-4 rounded-3xl transition-all border-2", isSelected ? 'bg-primary border-primary text-white shadow-xl' : 'bg-white border-primary/5 text-muted-foreground')}>
+                    <span className="text-[9px] uppercase font-black mb-1">{format(r.start, 'MMM')}</span>
+                    <span className="text-xs font-black">{format(r.start, 'd')}-{format(r.end, 'd')}</span>
                   </button>
                 );
               })}
             </div>
-            {selectedWeekStart && renderContent(currentData.weekly, `Weekly Balance`, `${format(selectedWeekStart, 'dd MMM')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'dd MMM yyyy')}`)}
+            {selectedWeekStart && renderContent(currentData.weekly, `Weekly Report`, `${format(selectedWeekStart, 'dd MMM')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'dd MMM')}`)}
           </TabsContent>
 
-          <TabsContent value="monthly" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
-            <div className="flex space-x-3 overflow-x-auto pb-4 no-scrollbar px-1">
-              {monthRanges.map((month) => {
-                const isSelected = selectedMonthStart && isSameMonth(month, selectedMonthStart);
+          <TabsContent value="monthly" className="space-y-8 animate-in fade-in">
+            <div className="flex space-x-3 overflow-x-auto pb-4 no-scrollbar">
+              {monthRanges.map((m) => {
+                const isSelected = selectedMonthStart && isSameMonth(m, selectedMonthStart);
                 return (
-                  <button 
-                    key={month.toISOString()} 
-                    onClick={() => setSelectedMonthStart(month)} 
-                    className={`flex flex-col items-center justify-center min-w-[120px] p-4 rounded-3xl transition-all duration-300 border-2 ${
-                      isSelected ? 'bg-primary border-primary text-white shadow-xl scale-105' : 'bg-white border-primary/5 text-muted-foreground'
-                    }`}
-                  >
-                    <span className="text-[10px] uppercase font-black tracking-widest mb-1">{format(month, 'yyyy')}</span>
-                    <span className="text-sm font-black">{format(month, 'MMMM')}</span>
+                  <button key={m.toISOString()} onClick={() => setSelectedMonthStart(m)} className={cn("flex flex-col items-center justify-center min-w-[110px] p-4 rounded-3xl transition-all border-2", isSelected ? 'bg-primary border-primary text-white shadow-xl' : 'bg-white border-primary/5 text-muted-foreground')}>
+                    <span className="text-[9px] uppercase font-black mb-1">{format(m, 'yyyy')}</span>
+                    <span className="text-xs font-black">{format(m, 'MMMM')}</span>
                   </button>
                 );
               })}
             </div>
-            {selectedMonthStart && renderContent(currentData.monthly, `Monthly Balance`, format(selectedMonthStart, 'MMMM yyyy'))}
+            {selectedMonthStart && renderContent(currentData.monthly, `Monthly Report`, format(selectedMonthStart, 'MMMM yyyy'))}
           </TabsContent>
           
-          <TabsContent value="custom" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+          <TabsContent value="custom" className="space-y-8 animate-in fade-in">
             <div className="px-1">
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className="w-full h-16 rounded-3xl border-primary/10 bg-white/50 backdrop-blur-sm text-left font-black justify-between px-6">
-                    <div className="flex items-center">
-                      <Calendar className="mr-3 h-5 w-5 text-primary" />
-                      <span>{customRange ? `${format(customRange.from, "LLL dd")} - ${format(customRange.to, "LLL dd, y")}` : 'Select Range'}</span>
-                    </div>
+                  <Button variant="outline" className="w-full h-16 rounded-3xl border-primary/10 bg-white font-black justify-between px-6">
+                    <div className="flex items-center"><Calendar className="mr-3 h-5 w-5 text-primary" /><span>{customRange ? `${format(customRange.from, "MMM dd")} - ${format(customRange.to, "MMM dd")}` : 'Pick Range'}</span></div>
                     <ChevronDown className="w-5 h-5 text-muted-foreground" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0 rounded-3xl overflow-hidden border-none shadow-2xl" align="start">
+                <PopoverContent className="w-auto p-0 rounded-3xl border-none shadow-2xl" align="start">
                   <CalendarPicker mode="range" selected={customRange ? { from: customRange.from, to: customRange.to } : undefined} onSelect={(r: any) => r?.from && setCustomRange({ from: r.from, to: r.to || r.from })} />
                 </PopoverContent>
               </Popover>
             </div>
-            {customRange && renderContent(currentData.custom, "Custom Review", `${format(customRange.from, 'dd MMM yyyy')} to ${format(customRange.to, 'dd MMM yyyy')}`)}
+            {customRange && renderContent(currentData.custom, "Custom Review", `${format(customRange.from, 'dd MMM')} to ${format(customRange.to, 'dd MMM')}`)}
           </TabsContent>
         </Tabs>
       </div>
