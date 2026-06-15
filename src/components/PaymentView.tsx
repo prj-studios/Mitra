@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { format } from 'date-fns';
-import { ArrowLeft, IndianRupee, Calendar as CalendarIcon, Save, User, FileText, CheckCircle2, CreditCard, Banknote } from 'lucide-react';
+import { ArrowLeft, IndianRupee, Calendar as CalendarIcon, Save, User, FileText, CheckCircle2, CreditCard, Banknote, Search, X } from 'lucide-react';
 import { storage, Member, Payment, PaymentMode } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,6 +28,7 @@ const MAX_PAYMENT_AMOUNT = 100000;
 
 export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [date, setDate] = useState<string>('');
@@ -46,6 +47,15 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
       setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
     }
   }, [activeProfileId, isMounted]);
+
+  const filteredMembers = useMemo(() => {
+    const query = memberSearchQuery.toLowerCase();
+    return members.filter(m => 
+      m.name.toLowerCase().includes(query) || 
+      m.mobile?.includes(query) || 
+      m.address?.toLowerCase().includes(query)
+    );
+  }, [members, memberSearchQuery]);
 
   const handleAmountChange = (val: string) => {
     const cleanVal = val.replace(/[^0-9.]/g, '');
@@ -132,19 +142,48 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
       <div className="px-4 py-8 space-y-6">
         <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-white">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center">
-              <User className="w-4 h-4 mr-2" /> Member Selection
+            <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center justify-between">
+              <div className="flex items-center">
+                <User className="w-4 h-4 mr-2" /> Member Selection
+              </div>
+              {selectedMemberId && (
+                <Badge variant="outline" className="text-[10px] font-bold border-primary/20 text-primary bg-primary/5">
+                  Member Selected
+                </Badge>
+              )}
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            <div className="relative group">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+              <Input 
+                placeholder="Smart Search member..." 
+                value={memberSearchQuery}
+                onChange={e => setMemberSearchQuery(e.target.value)}
+                className="pl-10 h-12 rounded-xl border-primary/10 bg-primary/5 focus:border-primary shadow-none"
+              />
+              {memberSearchQuery && (
+                <button 
+                  onClick={() => setMemberSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            
             <Select value={selectedMemberId} onValueChange={setSelectedMemberId}>
               <SelectTrigger className="h-14 rounded-2xl border-primary/10 bg-primary/5 focus:ring-primary focus:ring-offset-0 text-lg font-bold">
-                <SelectValue placeholder="Select a Member" />
+                <SelectValue placeholder={filteredMembers.length === 0 ? "No members found" : "Choose from list"} />
               </SelectTrigger>
-              <SelectContent className="rounded-2xl">
-                {members.map(m => (
-                  <SelectItem key={m.id} value={m.id} className="py-3 font-bold">{m.name}</SelectItem>
-                ))}
+              <SelectContent className="rounded-2xl max-h-[300px]">
+                {filteredMembers.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-muted-foreground font-medium">No members match your search</div>
+                ) : (
+                  filteredMembers.map(m => (
+                    <SelectItem key={m.id} value={m.id} className="py-3 font-bold">{m.name}</SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
           </CardContent>

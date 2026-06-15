@@ -2,10 +2,11 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag, Copy, AlertCircle, MessageSquare } from 'lucide-react';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag, Copy, AlertCircle, MessageSquare, Search, X } from 'lucide-react';
 import { storage, Member, Transaction, ProductType, Payment } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
@@ -48,6 +49,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const [isMounted, setIsMounted] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState<string | null>(null);
   const [aiSummaries, setAiSummaries] = useState<Record<string, MemberAccountSummaryOutput>>({});
+  const [searchQuery, setSearchQuery] = useState('');
   const reportRef = useRef<HTMLDivElement>(null);
   
   const [selectedWeekStart, setSelectedWeekStart] = useState<Date | null>(null);
@@ -102,7 +104,16 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const getAggregatedData = (start: Date, end: Date) => {
     if (!members.length) return [];
     
-    return members.map(member => {
+    // Filter members first by search query
+    const filteredMembers = searchQuery.trim() === '' 
+      ? members 
+      : members.filter(m => 
+          m.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+          m.mobile?.includes(searchQuery) ||
+          m.address?.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+
+    return filteredMembers.map(member => {
       const memberTxs = transactions.filter(t => {
         const txDate = new Date(t.date);
         return t.memberId === member.id && isWithinInterval(txDate, { 
@@ -155,7 +166,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       monthly: getAggregatedData(selectedMonthStart, endOfMonth(selectedMonthStart)),
       custom: getAggregatedData(customRange.from, customRange.to)
     };
-  }, [members, transactions, payments, selectedWeekStart, selectedMonthStart, customRange, isMounted]);
+  }, [members, transactions, payments, selectedWeekStart, selectedMonthStart, customRange, isMounted, searchQuery]);
 
   const weekRanges = useMemo(() => {
     if (!isMounted) return [];
@@ -270,83 +281,90 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       </div>
 
       <div className="space-y-4">
-        {data.map(m => (
-          <Card key={m.id} className={cn("border-none shadow-sm rounded-3xl overflow-hidden transition-all duration-300", expandedMember === m.id ? 'ring-2 ring-primary ring-offset-2' : '')}>
-            <CardContent className="p-0">
-              <div className="p-6 cursor-pointer flex items-center justify-between" onClick={() => setExpandedMember(expandedMember === m.id ? null : m.id)}>
-                <div className="flex items-center space-x-4">
-                  <div className="w-12 h-12 rounded-2xl bg-primary/5 flex items-center justify-center text-primary font-black text-xl">{m.name.charAt(0)}</div>
-                  <div>
-                    <h4 className="font-headline font-black text-lg">{m.name}</h4>
-                    <p className={`text-[10px] font-black uppercase tracking-widest ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
-                      {m.pendingBalance > 0 ? 'Due' : 'Advance'}
-                    </p>
+        {data.length === 0 ? (
+          <div className="text-center py-12 bg-white rounded-3xl border border-dashed border-primary/10">
+            <Users className="w-10 h-10 text-muted-foreground/20 mx-auto mb-3" />
+            <p className="text-muted-foreground text-xs font-bold">No data matches your criteria.</p>
+          </div>
+        ) : (
+          data.map(m => (
+            <Card key={m.id} className={cn("border-none shadow-sm rounded-3xl overflow-hidden transition-all duration-300", expandedMember === m.id ? 'ring-2 ring-primary ring-offset-2' : '')}>
+              <CardContent className="p-0">
+                <div className="p-6 cursor-pointer flex items-center justify-between" onClick={() => setExpandedMember(expandedMember === m.id ? null : m.id)}>
+                  <div className="flex items-center space-x-4">
+                    <div className="w-12 h-12 rounded-2xl bg-primary/5 flex items-center justify-center text-primary font-black text-xl">{m.name.charAt(0)}</div>
+                    <div>
+                      <h4 className="font-headline font-black text-lg">{m.name}</h4>
+                      <p className={`text-[10px] font-black uppercase tracking-widest ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>
+                        {m.pendingBalance > 0 ? 'Due' : 'Advance'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-xl font-black ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>₹{Math.abs(m.pendingBalance).toFixed(0)}</p>
+                    <ChevronDown className={cn("w-5 h-5 ml-auto mt-1 transition-transform", expandedMember === m.id && "rotate-180")} />
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className={`text-xl font-black ${m.pendingBalance > 0 ? 'text-destructive' : 'text-accent'}`}>₹{Math.abs(m.pendingBalance).toFixed(0)}</p>
-                  <ChevronDown className={cn("w-5 h-5 ml-auto mt-1 transition-transform", expandedMember === m.id && "rotate-180")} />
-                </div>
-              </div>
 
-              {expandedMember === m.id && (
-                <div className="px-6 pb-6 animate-in slide-in-from-top-4">
-                  <div className="h-px bg-primary/5 w-full mb-6" />
-                  
-                  {/* Mitra AI Account Review */}
-                  <div className="mb-6 p-5 bg-gradient-to-br from-primary/5 to-indigo-50 rounded-3xl border border-primary/10">
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center space-x-2">
-                        <Sparkles className="w-4 h-4 text-primary" />
-                        <h5 className="text-xs font-black uppercase tracking-widest text-primary">Mitra AI Review</h5>
+                {expandedMember === m.id && (
+                  <div className="px-6 pb-6 animate-in slide-in-from-top-4">
+                    <div className="h-px bg-primary/5 w-full mb-6" />
+                    
+                    {/* Mitra AI Account Review */}
+                    <div className="mb-6 p-5 bg-gradient-to-br from-primary/5 to-indigo-50 rounded-3xl border border-primary/10">
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center space-x-2">
+                          <Sparkles className="w-4 h-4 text-primary" />
+                          <h5 className="text-xs font-black uppercase tracking-widest text-primary">Mitra AI Review</h5>
+                        </div>
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          onClick={() => handleAiReview(m)} 
+                          disabled={!!isAiLoading}
+                          className="h-8 rounded-full text-xs font-bold text-primary hover:bg-primary/10"
+                        >
+                          {isAiLoading === m.id ? "Analyzing..." : aiSummaries[m.id] ? "Refresh" : "Ask AI Review"}
+                        </Button>
                       </div>
-                      <Button 
-                        size="sm" 
-                        variant="ghost" 
-                        onClick={() => handleAiReview(m)} 
-                        disabled={!!isAiLoading}
-                        className="h-8 rounded-full text-xs font-bold text-primary hover:bg-primary/10"
-                      >
-                        {isAiLoading === m.id ? "Analyzing..." : aiSummaries[m.id] ? "Refresh" : "Ask AI Review"}
+                      {aiSummaries[m.id] ? (
+                        <p className="text-xs font-medium text-foreground/80 italic leading-relaxed">"{aiSummaries[m.id].summaryText}"</p>
+                      ) : (
+                        <p className="text-[10px] text-muted-foreground font-medium">Click above for a personalized AI summary of this member's standing.</p>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 mb-6">
+                      <Button className="bg-primary text-white rounded-2xl h-12 font-black shadow-lg" onClick={() => handleDownloadPdf(m, periodLabel)}>
+                        <FileDown className="w-4 h-4 mr-2" /> PDF
+                      </Button>
+                      <Button variant="outline" className="border-emerald-200 text-emerald-700 rounded-2xl h-12 font-black" onClick={() => handleWhatsAppShare(m, periodLabel)}>
+                        <WhatsAppIcon className="w-4 h-4 mr-2" /> WhatsApp
                       </Button>
                     </div>
-                    {aiSummaries[m.id] ? (
-                      <p className="text-xs font-medium text-foreground/80 italic leading-relaxed">"{aiSummaries[m.id].summaryText}"</p>
-                    ) : (
-                      <p className="text-[10px] text-muted-foreground font-medium">Click above for a personalized AI summary of this member's standing.</p>
-                    )}
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-3 mb-6">
-                    <Button className="bg-primary text-white rounded-2xl h-12 font-black shadow-lg" onClick={() => handleDownloadPdf(m, periodLabel)}>
-                      <FileDown className="w-4 h-4 mr-2" /> PDF
-                    </Button>
-                    <Button variant="outline" className="border-emerald-200 text-emerald-700 rounded-2xl h-12 font-black" onClick={() => handleWhatsAppShare(m, periodLabel)}>
-                      <WhatsAppIcon className="w-4 h-4 mr-2" /> WhatsApp
-                    </Button>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
-                      <ShoppingBag className="w-3 h-3 mr-2" /> Breakdown
-                    </h5>
-                    <div className="grid grid-cols-1 gap-2">
-                      {Object.entries(m.productSummary).map(([type, s]: [string, any]) => (
-                        <div key={type} className="flex justify-between items-center p-3 bg-primary/5 rounded-2xl border border-primary/5">
-                          <div>
-                            <p className="text-[10px] font-black">{type}</p>
-                            <p className="text-[9px] text-muted-foreground font-bold">{s.qty.toFixed(1)} {type === 'Milk' ? 'L' : 'Kg'}</p>
+                    <div className="space-y-4">
+                      <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
+                        <ShoppingBag className="w-3 h-3 mr-2" /> Breakdown
+                      </h5>
+                      <div className="grid grid-cols-1 gap-2">
+                        {Object.entries(m.productSummary).map(([type, s]: [string, any]) => (
+                          <div key={type} className="flex justify-between items-center p-3 bg-primary/5 rounded-2xl border border-primary/5">
+                            <div>
+                              <p className="text-[10px] font-black">{type}</p>
+                              <p className="text-[9px] text-muted-foreground font-bold">{s.qty.toFixed(1)} {type === 'Milk' ? 'L' : 'Kg'}</p>
+                            </div>
+                            <p className="font-black text-primary text-xs">₹{s.amount.toFixed(0)}</p>
                           </div>
-                          <p className="font-black text-primary text-xs">₹{s.amount.toFixed(0)}</p>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
+                )}
+              </CardContent>
+            </Card>
+          ))
+        )}
       </div>
     </div>
   );
@@ -356,9 +374,30 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   return (
     <div className="flex flex-col min-h-screen bg-background pb-24">
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-primary/5 px-4 py-4">
-        <div className="flex items-center space-x-3">
-          {onBack && <Button variant="ghost" size="icon" className="text-primary h-10 w-10 rounded-full" onClick={onBack}><ArrowLeft className="w-6 h-6" /></Button>}
-          <h2 className="text-2xl font-headline font-black text-primary">Route Analysis</h2>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center space-x-3">
+            {onBack && <Button variant="ghost" size="icon" className="text-primary h-10 w-10 rounded-full" onClick={onBack}><ArrowLeft className="w-6 h-6" /></Button>}
+            <h2 className="text-2xl font-headline font-black text-primary">Route Analysis</h2>
+          </div>
+        </div>
+
+        {/* Global Smart Search for Reports */}
+        <div className="relative group">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+          <Input 
+            placeholder="Smart Search member in reports..." 
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="pl-12 h-14 rounded-2xl border-primary/10 bg-white focus:border-primary shadow-sm"
+          />
+          {searchQuery && (
+            <button 
+              onClick={() => setSearchQuery('')}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 
