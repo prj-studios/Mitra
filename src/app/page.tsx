@@ -1,6 +1,7 @@
+
 "use client"
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Splash } from '@/components/Splash';
 import { AppHeader } from '@/components/AppHeader';
 import { AppFooter } from '@/components/AppFooter';
@@ -20,10 +21,18 @@ export default function Home() {
   const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [initialMemberId, setInitialMemberId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setActiveProfileId(storage.getActiveProfileId());
   }, []);
+
+  // Reset scroll to top whenever the view changes
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  }, [currentView]);
 
   const handleSetProfile = (id: string | null) => {
     setActiveProfileId(id);
@@ -81,7 +90,7 @@ export default function Home() {
     <div className="min-h-screen flex flex-col bg-background selection:bg-primary/20">
       <AppHeader onMenuClick={(view) => navigateTo(view)} />
       
-      <main className="flex-1 pb-12 overflow-y-auto">
+      <main ref={scrollRef} className="flex-1 pb-12 overflow-y-auto scroll-smooth">
         <div className="container mx-auto max-w-md">
           {renderContent()}
         </div>
