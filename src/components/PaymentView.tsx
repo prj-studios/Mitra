@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -24,7 +25,7 @@ interface PaymentViewProps {
   activeProfileId: string;
 }
 
-const MAX_PAYMENT_AMOUNT = 100000;
+const MAX_PAYMENT_AMOUNT = 100000; // 1 Lakh
 
 export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
@@ -40,16 +41,24 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
   }, [activeProfileId]);
 
   const handleAmountChange = (val: string) => {
-    const num = parseFloat(val);
+    // Filter non-numeric characters
+    const cleanVal = val.replace(/[^0-9.]/g, '');
+    
+    // Truncate to 6 characters per user requirement (987654321 -> 987654)
+    const truncatedVal = cleanVal.slice(0, 6);
+    
+    const num = parseFloat(truncatedVal);
+    
+    // If it exceeds the 1 Lakh limit, we keep the truncated value but warn the user
     if (!isNaN(num) && num > MAX_PAYMENT_AMOUNT) {
-      setAmount(MAX_PAYMENT_AMOUNT.toString());
+      setAmount(truncatedVal);
       toast({ 
         variant: "destructive", 
-        title: "Limit Reached", 
-        description: `Maximum payment amount is ₹${MAX_PAYMENT_AMOUNT.toLocaleString()}.` 
+        title: "Limit Warning", 
+        description: `Amount exceeds the ₹${MAX_PAYMENT_AMOUNT.toLocaleString()} limit.` 
       });
     } else {
-      setAmount(val);
+      setAmount(truncatedVal);
     }
   };
 
@@ -149,28 +158,28 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
               <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount (₹)</label>
               <div className="relative">
                 <Input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="0.00"
-                  max={MAX_PAYMENT_AMOUNT}
                   value={amount}
                   onChange={e => handleAmountChange(e.target.value)}
                   className="h-16 text-3xl font-black rounded-2xl border-primary/10 bg-primary/5 focus:border-primary px-6"
                 />
                 <IndianRupee className="absolute right-6 top-1/2 -translate-y-1/2 text-primary/30 w-8 h-8" />
               </div>
-              <p className="text-[10px] text-muted-foreground px-1">Max limit: ₹1,00,000</p>
+              <p className="text-[10px] text-muted-foreground px-1">Max limit: ₹1,00,000 (1 Lakh)</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <Button 
                 variant="outline" 
                 className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
-                onClick={() => handleAmountChange('500')}
+                onClick={() => handleAmountChange((parseFloat(amount || '0') + 500).toString())}
               >+ ₹500</Button>
               <Button 
                 variant="outline" 
                 className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
-                onClick={() => handleAmountChange('1000')}
+                onClick={() => handleAmountChange((parseFloat(amount || '0') + 1000).toString())}
               >+ ₹1000</Button>
             </div>
 
