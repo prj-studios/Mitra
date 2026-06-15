@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -18,6 +19,9 @@ interface GranularInventory {
   main: number;
   sub: number;
 }
+
+const MAX_MAIN_VALUE = 500;
+const MAX_SUB_VALUE = 1000;
 
 export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   const [granularInventory, setGranularInventory] = useState<Record<ProductType, GranularInventory>>({
@@ -59,7 +63,26 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   };
 
   const handleInputChange = (type: ProductType, field: 'main' | 'sub', value: string) => {
-    const num = parseFloat(value) || 0;
+    let num = parseFloat(value) || 0;
+    
+    if (field === 'main' && num > MAX_MAIN_VALUE) {
+      num = MAX_MAIN_VALUE;
+      toast({ 
+        variant: "destructive", 
+        title: "Limit Reached", 
+        description: `Storage cannot exceed ${MAX_MAIN_VALUE} units.` 
+      });
+    }
+    
+    if (field === 'sub' && num > MAX_SUB_VALUE) {
+      num = MAX_SUB_VALUE;
+      toast({ 
+        variant: "destructive", 
+        title: "Limit Reached", 
+        description: `Sub-quantity cannot exceed ${MAX_SUB_VALUE} units.` 
+      });
+    }
+
     setGranularInventory(prev => ({
       ...prev,
       [type]: {
@@ -140,6 +163,12 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
             </Card>
           ))}
         </section>
+
+        <div className="p-4 bg-primary/5 rounded-3xl border border-dashed border-primary/20">
+          <p className="text-[10px] text-center font-black uppercase tracking-widest text-primary/60">
+            Safety Limits: {MAX_MAIN_VALUE} Units | {MAX_SUB_VALUE} Sub-Units
+          </p>
+        </div>
 
         <Button 
           className="w-full h-16 rounded-3xl bg-accent hover:bg-accent/90 text-white font-black text-xl shadow-xl shadow-accent/20 transition-all active:scale-95"
