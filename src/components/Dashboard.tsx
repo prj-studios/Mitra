@@ -139,8 +139,8 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   ];
 
   const quickActions = [
-    { label: 'Route Map', icon: Users, view: 'members', color: 'bg-blue-500' },
-    { label: 'Ledger', icon: FileText, view: 'statements', color: 'bg-indigo-500' },
+    { label: 'Member List', icon: Users, view: 'members', color: 'bg-blue-500' },
+    { label: 'Reports', icon: FileText, view: 'statements', color: 'bg-indigo-500' },
     { label: 'Accounts', icon: UserCircle, view: 'accounts', color: 'bg-purple-500' },
     { label: 'Import', icon: Download, view: 'import', color: 'bg-slate-500' },
   ];
@@ -324,7 +324,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
           <CardContent className="p-0">
             <div className="p-8">
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-primary font-headline font-black text-xl tracking-tight">Shift Ledger</h3>
+                <h3 className="text-primary font-headline font-black text-xl tracking-tight">Shift Summary</h3>
                 <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full px-3 py-1 uppercase tracking-widest">
                   {today ? format(new Date(), 'dd MMM') : '...'}
                 </Badge>
