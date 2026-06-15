@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -21,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import jspdf from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { cn } from '@/lib/utils';
 import { memberAccountSummary, type MemberAccountSummaryOutput } from '@/ai/flows/member-account-summary';
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
