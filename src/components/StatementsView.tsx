@@ -17,11 +17,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import jsPDF from 'jspdf';
+import jspdf from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 
-// Inline WhatsApp SVG Icon
 const WhatsAppIcon = ({ className }: { className?: string }) => (
   <svg 
     viewBox="0 0 24 24" 
@@ -44,21 +43,30 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
   
-  const [selectedWeekStart, setSelectedWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
-  const [selectedMonthStart, setSelectedMonthStart] = useState(() => startOfMonth(new Date()));
-  
-  const [customRange, setCustomRange] = useState<{from: Date, to: Date}>({
-    from: subDays(new Date(), 7),
-    to: new Date()
-  });
+  const [selectedWeekStart, setSelectedWeekStart] = useState<Date | null>(null);
+  const [selectedMonthStart, setSelectedMonthStart] = useState<Date | null>(null);
+  const [customRange, setCustomRange] = useState<{from: Date, to: Date} | null>(null);
 
   useEffect(() => {
-    setMembers(storage.getMembers(activeProfileId));
-    setTransactions(storage.getTransactions(activeProfileId));
-    setPayments(storage.getPayments(activeProfileId));
-  }, [activeProfileId]);
+    setIsMounted(true);
+    setSelectedWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }));
+    setSelectedMonthStart(startOfMonth(new Date()));
+    setCustomRange({
+      from: subDays(new Date(), 7),
+      to: new Date()
+    });
+  }, []);
+
+  useEffect(() => {
+    if (activeProfileId && isMounted) {
+      setMembers(storage.getMembers(activeProfileId));
+      setTransactions(storage.getTransactions(activeProfileId));
+      setPayments(storage.getPayments(activeProfileId));
+    }
+  }, [activeProfileId, isMounted]);
 
   const getAggregatedData = (start: Date, end: Date) => {
     if (!members.length) return [];
@@ -106,33 +114,38 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   };
 
   const currentData = useMemo(() => {
+    if (!isMounted || !selectedWeekStart || !selectedMonthStart || !customRange) {
+      return { weekly: [], monthly: [], custom: [] };
+    }
     return {
       weekly: getAggregatedData(selectedWeekStart, endOfWeek(selectedWeekStart, { weekStartsOn: 1 })),
       monthly: getAggregatedData(selectedMonthStart, endOfMonth(selectedMonthStart)),
       custom: getAggregatedData(customRange.from, customRange.to)
     };
-  }, [members, transactions, payments, selectedWeekStart, selectedMonthStart, customRange]);
+  }, [members, transactions, payments, selectedWeekStart, selectedMonthStart, customRange, isMounted]);
 
   const weekRanges = useMemo(() => {
+    if (!isMounted) return [];
     return Array.from({ length: 12 }, (_, i) => {
       const start = startOfWeek(subWeeks(new Date(), i), { weekStartsOn: 1 });
       const end = endOfWeek(start, { weekStartsOn: 1 });
       return { start, end };
     });
-  }, []);
+  }, [isMounted]);
 
   const monthRanges = useMemo(() => {
+    if (!isMounted) return [];
     return Array.from({ length: 12 }, (_, i) => {
       return startOfMonth(subMonths(new Date(), i));
     });
-  }, []);
+  }, [isMounted]);
 
   const createStatementPdf = (memberData: any, periodLabel: string) => {
-    const doc = new jsPDF();
+    const doc = new jspdf();
     const pageWidth = doc.internal.pageSize.getWidth();
 
     doc.setFontSize(22);
-    doc.setTextColor(23, 109, 186); // Deep Cobalt
+    doc.setTextColor(23, 109, 186);
     doc.text('Milk Mitra Statement', pageWidth / 2, 20, { align: 'center' });
     
     doc.setFontSize(12);
@@ -154,7 +167,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
 
     let currentY = 70;
 
-    // Consumption Section
     if (memberData.transactions.length > 0) {
       doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
@@ -197,7 +209,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       });
     }
 
-    // Payments Section
     if (memberData.memberPayments.length > 0) {
       if (currentY > 240) { doc.addPage(); currentY = 20; }
       doc.setFontSize(14);
@@ -225,7 +236,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       currentY = (doc as any).lastAutoTable.finalY + 20;
     }
 
-    // Grand Summary
     if (currentY > 240) { doc.addPage(); currentY = 20; }
     doc.setDrawColor(200);
     doc.line(20, currentY - 5, pageWidth - 20, currentY - 5);
@@ -388,7 +398,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                     </Button>
                   </div>
 
-                  {/* Product-wise Breakdown */}
                   <div className="space-y-4 mb-6">
                     <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
                       <ShoppingBag className="w-3 h-3 mr-2" /> Product Consumption
@@ -443,6 +452,8 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     </div>
   );
 
+  if (!isMounted) return null;
+
   return (
     <div className="flex flex-col min-h-screen bg-background pb-24">
       <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-primary/5 px-4 py-4">
@@ -467,7 +478,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
           <TabsContent value="weekly" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
             <div className="flex space-x-3 overflow-x-auto pb-4 no-scrollbar px-1">
               {weekRanges.map((range) => {
-                const isSelected = isSameDay(range.start, selectedWeekStart);
+                const isSelected = selectedWeekStart && isSameDay(range.start, selectedWeekStart);
                 return (
                   <button 
                     key={range.start.toISOString()} 
@@ -482,13 +493,13 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                 );
               })}
             </div>
-            {renderContent(currentData.weekly, `Weekly Balance`, `${format(selectedWeekStart, 'dd MMM')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'dd MMM yyyy')}`)}
+            {selectedWeekStart && renderContent(currentData.weekly, `Weekly Balance`, `${format(selectedWeekStart, 'dd MMM')} - ${format(endOfWeek(selectedWeekStart, { weekStartsOn: 1 }), 'dd MMM yyyy')}`)}
           </TabsContent>
 
           <TabsContent value="monthly" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
             <div className="flex space-x-3 overflow-x-auto pb-4 no-scrollbar px-1">
               {monthRanges.map((month) => {
-                const isSelected = isSameMonth(month, selectedMonthStart);
+                const isSelected = selectedMonthStart && isSameMonth(month, selectedMonthStart);
                 return (
                   <button 
                     key={month.toISOString()} 
@@ -503,7 +514,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                 );
               })}
             </div>
-            {renderContent(currentData.monthly, `Monthly Balance`, format(selectedMonthStart, 'MMMM yyyy'))}
+            {selectedMonthStart && renderContent(currentData.monthly, `Monthly Balance`, format(selectedMonthStart, 'MMMM yyyy'))}
           </TabsContent>
           
           <TabsContent value="custom" className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
@@ -513,17 +524,17 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                   <Button variant="outline" className="w-full h-16 rounded-3xl border-primary/10 bg-white/50 backdrop-blur-sm text-left font-black justify-between px-6">
                     <div className="flex items-center">
                       <Calendar className="mr-3 h-5 w-5 text-primary" />
-                      <span>{format(customRange.from, "LLL dd")} - {format(customRange.to, "LLL dd, y")}</span>
+                      <span>{customRange ? `${format(customRange.from, "LLL dd")} - ${format(customRange.to, "LLL dd, y")}` : 'Select Range'}</span>
                     </div>
                     <ChevronDown className="w-5 h-5 text-muted-foreground" />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0 rounded-3xl overflow-hidden border-none shadow-2xl" align="start">
-                  <CalendarPicker mode="range" selected={{ from: customRange.from, to: customRange.to }} onSelect={(r: any) => r?.from && setCustomRange({ from: r.from, to: r.to || r.from })} />
+                  <CalendarPicker mode="range" selected={customRange ? { from: customRange.from, to: customRange.to } : undefined} onSelect={(r: any) => r?.from && setCustomRange({ from: r.from, to: r.to || r.from })} />
                 </PopoverContent>
               </Popover>
             </div>
-            {renderContent(currentData.custom, "Custom Review", `${format(customRange.from, 'dd MMM yyyy')} to ${format(customRange.to, 'dd MMM yyyy')}`)}
+            {customRange && renderContent(currentData.custom, "Custom Review", `${format(customRange.from, 'dd MMM yyyy')} to ${format(customRange.to, 'dd MMM yyyy')}`)}
           </TabsContent>
         </Tabs>
       </div>

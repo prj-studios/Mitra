@@ -1,4 +1,3 @@
-
 export interface Member {
   id: string;
   name: string;
@@ -72,36 +71,40 @@ export const storage = {
     else localStorage.removeItem(STORAGE_KEYS.ACTIVE_PROFILE);
   },
   getMembers: (profileId: string): Member[] => {
-    if (typeof window === 'undefined') return [];
+    if (typeof window === 'undefined' || !profileId) return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.MEMBERS}_${profileId}`);
     return data ? JSON.parse(data) : [];
   },
   saveMembers: (profileId: string, members: Member[]) => {
+    if (!profileId) return;
     localStorage.setItem(`${STORAGE_KEYS.MEMBERS}_${profileId}`, JSON.stringify(members));
   },
   getTransactions: (profileId: string): Transaction[] => {
-    if (typeof window === 'undefined') return [];
+    if (typeof window === 'undefined' || !profileId) return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`);
     return data ? JSON.parse(data) : [];
   },
   saveTransactions: (profileId: string, txs: Transaction[]) => {
+    if (!profileId) return;
     localStorage.setItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`, JSON.stringify(txs));
   },
   getPayments: (profileId: string): Payment[] => {
-    if (typeof window === 'undefined') return [];
+    if (typeof window === 'undefined' || !profileId) return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.PAYMENTS}_${profileId}`);
     return data ? JSON.parse(data) : [];
   },
   savePayments: (profileId: string, payments: Payment[]) => {
+    if (!profileId) return;
     localStorage.setItem(`${STORAGE_KEYS.PAYMENTS}_${profileId}`, JSON.stringify(payments));
   },
   getPrices: (profileId: string): Prices => {
     const defaultPrices = { Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 };
-    if (typeof window === 'undefined') return defaultPrices;
+    if (typeof window === 'undefined' || !profileId) return defaultPrices;
     const data = localStorage.getItem(`${STORAGE_KEYS.PRICES}_${profileId}`);
     return data ? JSON.parse(data) : defaultPrices;
   },
   savePrices: (profileId: string, prices: Prices) => {
+    if (!profileId) return;
     localStorage.setItem(`${STORAGE_KEYS.PRICES}_${profileId}`, JSON.stringify(prices));
   }
 };

@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -27,18 +26,25 @@ interface ConsumptionViewProps {
 }
 
 export function ConsumptionView({ onBack, productType, activeProfileId }: ConsumptionViewProps) {
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [members, setMembers] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [prices, setPrices] = useState<Prices>({ Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 });
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Transaction>>({});
+  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
-    setTransactions(storage.getTransactions(activeProfileId));
-    setPrices(storage.getPrices(activeProfileId));
-  }, [activeProfileId]);
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (activeProfileId && isMounted) {
+      setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
+      setTransactions(storage.getTransactions(activeProfileId));
+      setPrices(storage.getPrices(activeProfileId));
+    }
+  }, [activeProfileId, isMounted]);
 
   const weekStart = startOfWeek(selectedDate);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -78,7 +84,6 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     if (!editingMemberId) return;
     
     const isHoliday = !!editForm.isHoliday;
-    // Enforce integer for main quantity
     const qtyMain = isHoliday ? 0 : Math.floor(Number(editForm.quantityMain) || 0);
     const qtySub = isHoliday ? 0 : (Number(editForm.quantitySub) || 0);
     const rate = Number(editForm.rate) || 0;
@@ -105,17 +110,16 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
 
   const unitMain = productType === 'Milk' ? 'Liter' : 'Kilogram';
   const unitSub = productType === 'Milk' ? 'Milliliter' : 'Gram';
-  
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  // Helper to handle input change for clearing zero and enforcing non-negative
   const handleNumericInputChange = (field: string, val: string, isInteger: boolean = false) => {
     let numericVal = parseFloat(val);
     if (isNaN(numericVal)) numericVal = 0;
     if (isInteger) numericVal = Math.floor(numericVal);
-    
     setEditForm(prev => ({ ...prev, [field]: Math.max(0, numericVal) }));
   };
+
+  if (!isMounted) return null;
 
   return (
     <div className="flex flex-col min-h-screen bg-background pb-20">

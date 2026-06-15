@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -25,31 +24,34 @@ interface PaymentViewProps {
   activeProfileId: string;
 }
 
-const MAX_PAYMENT_AMOUNT = 100000; // 1 Lakh
+const MAX_PAYMENT_AMOUNT = 100000;
 
 export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
-  const [date, setDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState<string>('');
   const [mode, setMode] = useState<PaymentMode>('Cash');
   const [note, setNote] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
-  }, [activeProfileId]);
+    setIsMounted(true);
+    setDate(format(new Date(), 'yyyy-MM-dd'));
+  }, []);
+
+  useEffect(() => {
+    if (activeProfileId && isMounted) {
+      setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
+    }
+  }, [activeProfileId, isMounted]);
 
   const handleAmountChange = (val: string) => {
-    // Filter non-numeric characters
     const cleanVal = val.replace(/[^0-9.]/g, '');
-    
-    // Truncate to 6 characters per user requirement (987654321 -> 987654)
     const truncatedVal = cleanVal.slice(0, 6);
-    
     const num = parseFloat(truncatedVal);
     
-    // If it exceeds the 1 Lakh limit, we keep the truncated value but warn the user
     if (!isNaN(num) && num > MAX_PAYMENT_AMOUNT) {
       setAmount(truncatedVal);
       toast({ 
@@ -102,11 +104,12 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
       description: `₹${numAmount.toLocaleString()} received via ${mode} from ${members.find(m => m.id === selectedMemberId)?.name}`,
     });
 
-    // Reset form
     setAmount('');
     setNote('');
     setIsSaving(false);
   };
+
+  if (!isMounted) return null;
 
   return (
     <div className="flex flex-col min-h-screen bg-background pb-24">
@@ -191,7 +194,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
                   <Label
                     htmlFor="cash"
                     className={cn(
-                      "flex flex-col items-center justify-between rounded-2xl border-2 border-primary/5 bg-primary/5 p-4 hover:bg-primary/10 peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 cursor-pointer transition-all",
+                      "flex flex-col items-center justify-between rounded-2xl border-2 border-primary/5 bg-primary/5 p-4 hover:bg-primary/10 cursor-pointer transition-all",
                       mode === 'Cash' && "border-primary bg-primary/10"
                     )}
                   >
@@ -204,7 +207,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
                   <Label
                     htmlFor="online"
                     className={cn(
-                      "flex flex-col items-center justify-between rounded-2xl border-2 border-primary/5 bg-primary/5 p-4 hover:bg-primary/10 peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 cursor-pointer transition-all",
+                      "flex flex-col items-center justify-between rounded-2xl border-2 border-primary/5 bg-primary/5 p-4 hover:bg-primary/10 cursor-pointer transition-all",
                       mode === 'Online' && "border-primary bg-primary/10"
                     )}
                   >

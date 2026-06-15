@@ -24,17 +24,23 @@ interface DashboardProps {
 }
 
 export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
-  const today = format(new Date(), 'yyyy-MM-dd');
+  const [today, setToday] = useState<string | null>(null);
   const [prices, setPrices] = useState<Prices>({ Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 });
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [editPrices, setEditPrices] = useState<Prices>(prices);
+  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    if (activeProfileId) {
+    setIsMounted(true);
+    setToday(format(new Date(), 'yyyy-MM-dd'));
+  }, []);
+
+  useEffect(() => {
+    if (activeProfileId && isMounted) {
       setPrices(storage.getPrices(activeProfileId));
       setTransactions(storage.getTransactions(activeProfileId));
     }
-  }, [activeProfileId]);
+  }, [activeProfileId, isMounted]);
 
   useEffect(() => {
     setEditPrices(prices);
@@ -49,6 +55,8 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     };
 
     let totalAmount = 0;
+
+    if (!today) return { productTotals: newTotals, grandTotal: 0 };
 
     transactions
       .filter(t => t.date === today)
@@ -85,9 +93,10 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     { label: 'Import', icon: Download, view: 'import', color: 'bg-slate-500' },
   ];
 
+  if (!isMounted) return null;
+
   return (
     <div className="px-4 py-8 space-y-8 animate-in fade-in duration-500">
-      {/* Header Section */}
       <section>
         <div className="flex items-center justify-between mb-6 px-1">
           <div>
@@ -147,7 +156,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </div>
       </section>
 
-      {/* Modern Quick Actions */}
       <section className="relative">
         <div className="flex items-center space-x-2 mb-4 px-1">
           <LayoutGrid className="w-5 h-5 text-primary" />
@@ -191,7 +199,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
         </div>
       </section>
 
-      {/* Summary Section */}
       <section>
         <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden bg-white/50 backdrop-blur-sm border border-white/20">
           <CardContent className="p-0">
@@ -199,7 +206,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-primary font-headline font-black text-xl tracking-tight">Shift Summary</h3>
                 <Badge className="bg-primary/10 text-primary hover:bg-primary/10 border-none font-black text-[10px] rounded-full px-3 py-1 uppercase tracking-widest">
-                  {format(new Date(), 'dd MMM')}
+                  {today ? format(new Date(), 'dd MMM') : '...'}
                 </Badge>
               </div>
               
@@ -219,7 +226,6 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
               </div>
             </div>
 
-            {/* Cinematic Grand Total */}
             <div className="relative p-8 bg-gradient-to-br from-primary via-primary to-blue-600 flex justify-between items-center overflow-hidden">
               <div className="absolute inset-0 pointer-events-none opacity-20">
                 <Droplets className="absolute top-4 left-10 w-4 h-4 text-white animate-bounce" style={{ animationDuration: '3s' }} />
