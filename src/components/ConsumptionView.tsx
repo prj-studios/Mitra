@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
 import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X, Calendar as CalendarIcon, Trash2 } from 'lucide-react';
-import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
+import { storage, Transaction, ProductType, Prices, Inventory } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,6 +30,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   const [members, setMembers] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [prices, setPrices] = useState<Prices>({ Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 });
+  const [inventory, setInventory] = useState<Inventory>({ Milk: 0, Paneer: 0, Ghee: 0, Dahi: 0 });
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Transaction>>({});
   const [isMounted, setIsMounted] = useState(false);
@@ -43,6 +44,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
       setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
       setTransactions(storage.getTransactions(activeProfileId));
       setPrices(storage.getPrices(activeProfileId));
+      setInventory(storage.getInventory(activeProfileId));
     }
   }, [activeProfileId, isMounted]);
 
@@ -103,6 +105,20 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     const totalQty = qtyMain + (qtySub / 1000);
     const totalAmount = totalQty * rate;
     
+    // Inventory Check & Deduction Logic
+    const oldTx = getTx(editingMemberId);
+    const oldQty = oldTx ? (oldTx.quantityMain + oldTx.quantitySub / 1000) : 0;
+    const diff = totalQty - oldQty;
+
+    if (inventory[productType] < diff && !isHoliday) {
+      toast({ 
+        variant: "destructive", 
+        title: "Stock Alert", 
+        description: `Insufficient ${productType} stock. Only ${inventory[productType].toFixed(1)} left.` 
+      });
+      return;
+    }
+
     const updatedTx = { 
       ...editForm, 
       quantityMain: Math.max(0, qtyMain),
@@ -113,11 +129,16 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
       holidayReason: editForm.holidayReason || ''
     } as Transaction;
     
+    // Deduct from inventory
+    const newInventory = { ...inventory, [productType]: Math.max(0, inventory[productType] - diff) };
+    storage.saveInventory(activeProfileId, newInventory);
+    setInventory(newInventory);
+
     const newTxs = [...transactions.filter(t => t.id !== updatedTx.id), updatedTx];
     storage.saveTransactions(activeProfileId, newTxs);
     setTransactions(newTxs);
     setEditingMemberId(null);
-    toast({ title: "Saved", description: "Entry updated successfully." });
+    toast({ title: "Saved", description: "Entry updated and stock adjusted." });
   };
 
   const unitMain = productType === 'Milk' ? 'Liter' : 'Kilogram';
@@ -194,28 +215,11 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
               <Badge variant="destructive" className="rounded-full px-4 py-1.5 shadow-sm border-none">
                 <Lock className="w-3.5 h-3.5 mr-2" /> Locked
               </Badge>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="h-8 rounded-full border-primary/20 text-primary px-3 text-xs font-bold"
-                onClick={() => setSelectedDate(new Date())}
-              >
-                <CalendarIcon className="w-3 h-3 mr-1" /> Today
-              </Button>
             </div>
           ) : (
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className={`rounded-full px-4 h-8 font-bold transition-all ${
-                isSameDay(selectedDate, new Date()) 
-                  ? 'border-primary bg-primary text-white shadow-md' 
-                  : 'border-primary/20 text-primary hover:bg-primary/5'
-              }`}
-              onClick={() => setSelectedDate(new Date())}
-            >
-              Today's Entry
-            </Button>
+            <Badge variant="outline" className="border-accent text-accent font-black rounded-full px-4 py-1 uppercase tracking-widest text-[10px]">
+              Stock: {inventory[productType].toFixed(1)} Left
+            </Badge>
           )}
         </div>
 
@@ -239,8 +243,6 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                           ) : (
                             <div className="flex items-center mt-1 space-x-3 text-muted-foreground font-medium text-xs">
                               <span>{tx ? `${tx.quantityMain} ${unitMain === 'Liter' ? 'L' : 'Kg'}` : `0 ${unitMain === 'Liter' ? 'L' : 'Kg'}`}</span>
-                              <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                              <span>{tx ? `${tx.quantitySub} ${unitSub === 'Milliliter' ? 'ml' : 'g'}` : `0 ${unitSub === 'Milliliter' ? 'ml' : 'g'}`}</span>
                               <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                               <span>₹{tx?.rate || prices[productType]} / {unitMain === 'Liter' ? 'L' : 'Kg'}</span>
                             </div>
@@ -289,7 +291,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                           />
                         </div>
                       ) : (
-                        <div className="grid grid-cols-3 gap-3 animate-in fade-in duration-300">
+                        <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-300">
                           <div className="space-y-2">
                             <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitMain}</label>
                             <Input 
@@ -297,16 +299,6 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                               value={editForm.quantityMain === 0 ? '' : editForm.quantityMain}
                               placeholder="0"
                               onChange={e => handleNumericInputChange('quantityMain', e.target.value, true)} 
-                              className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitSub}</label>
-                            <Input 
-                              type="number" 
-                              value={editForm.quantitySub === 0 ? '' : editForm.quantitySub}
-                              placeholder="0"
-                              onChange={e => handleNumericInputChange('quantitySub', e.target.value)} 
                               className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
                             />
                           </div>
@@ -325,10 +317,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
 
                       <div className="flex space-x-2">
                         <Button className="flex-1 h-12 bg-accent hover:bg-accent/90 text-white font-bold rounded-xl shadow-lg shadow-accent/20" onClick={saveEdit}>
-                          <Check className="w-5 h-5 mr-2" /> Save Entry
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl border border-destructive/20 text-destructive hover:bg-destructive/5" onClick={handleDeleteEntry}>
-                          <Trash2 className="w-5 h-5" />
+                          <Check className="w-5 h-5 mr-2" /> Save & Deduct Stock
                         </Button>
                         <Button variant="outline" className="h-12 rounded-xl border-primary/10 text-muted-foreground font-bold px-6" onClick={() => setEditingMemberId(null)}>
                           Cancel

@@ -12,6 +12,7 @@ import { ImportView } from '@/components/ImportDataView';
 import { AccountManagement } from '@/components/AccountManagement';
 import { PaymentView } from '@/components/PaymentView';
 import { BinView } from '@/components/BinView';
+import { InventoryView } from '@/components/InventoryView';
 import { Toaster } from '@/components/ui/toaster';
 import { ProductType, storage } from '@/lib/storage';
 
@@ -27,12 +28,10 @@ export default function Home() {
     setActiveProfileId(storage.getActiveProfileId());
   }, []);
 
-  // Force scroll to top whenever the view changes to ensure page starts from Top View
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTo(0, 0);
     }
-    // Also scroll window just in case
     window.scrollTo(0, 0);
   }, [currentView]);
 
@@ -85,6 +84,8 @@ export default function Home() {
         return <PaymentView onBack={onBack} activeProfileId={activeProfileId!} />;
       case 'bin':
         return <BinView onBack={onBack} activeProfileId={activeProfileId!} />;
+      case 'inventory':
+        return <InventoryView onBack={onBack} activeProfileId={activeProfileId!} />;
       default:
         return <Dashboard onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
     }

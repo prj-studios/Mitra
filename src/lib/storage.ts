@@ -51,6 +51,13 @@ export interface Prices {
   Dahi: number;
 }
 
+export interface Inventory {
+  Milk: number;
+  Paneer: number;
+  Ghee: number;
+  Dahi: number;
+}
+
 const STORAGE_KEYS = {
   MEMBERS: 'milkmitra_members',
   TRANSACTIONS: 'milkmitra_transactions',
@@ -58,7 +65,8 @@ const STORAGE_KEYS = {
   PROFILES: 'milkmitra_profiles',
   ACTIVE_PROFILE: 'milkmitra_active_profile',
   PRICES: 'milkmitra_prices',
-  BIN: 'milkmitra_bin'
+  BIN: 'milkmitra_bin',
+  INVENTORY: 'milkmitra_inventory'
 };
 
 export interface TrashItem {
@@ -124,7 +132,16 @@ export const storage = {
     if (!profileId) return;
     localStorage.setItem(`${STORAGE_KEYS.PRICES}_${profileId}`, JSON.stringify(prices));
   },
-  // Bin Logic
+  getInventory: (profileId: string): Inventory => {
+    const defaultInv = { Milk: 0, Paneer: 0, Ghee: 0, Dahi: 0 };
+    if (typeof window === 'undefined' || !profileId) return defaultInv;
+    const data = localStorage.getItem(`${STORAGE_KEYS.INVENTORY}_${profileId}`);
+    return data ? JSON.parse(data) : defaultInv;
+  },
+  saveInventory: (profileId: string, inventory: Inventory) => {
+    if (!profileId) return;
+    localStorage.setItem(`${STORAGE_KEYS.INVENTORY}_${profileId}`, JSON.stringify(inventory));
+  },
   getBin: (profileId: string): TrashItem[] => {
     if (typeof window === 'undefined' || !profileId) return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.BIN}_${profileId}`);

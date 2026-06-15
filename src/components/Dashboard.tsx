@@ -1,12 +1,12 @@
-
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info, ChevronRight, ChevronLeft, Boxes } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
+import { Progress } from '@/components/ui/progress';
+import { storage, Transaction, ProductType, Prices, Inventory } from '@/lib/storage';
 import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import {
   Dialog,
@@ -41,6 +41,7 @@ interface DashboardProps {
 export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   const [today, setToday] = useState<string | null>(null);
   const [prices, setPrices] = useState<Prices>({ Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 });
+  const [inventory, setInventory] = useState<Inventory>({ Milk: 0, Paneer: 0, Ghee: 0, Dahi: 0 });
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [editPrices, setEditPrices] = useState<Prices>(prices);
   const [isMounted, setIsMounted] = useState(false);
@@ -56,6 +57,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     if (activeProfileId && isMounted) {
       setPrices(storage.getPrices(activeProfileId));
       setTransactions(storage.getTransactions(activeProfileId));
+      setInventory(storage.getInventory(activeProfileId));
     }
   }, [activeProfileId, isMounted]);
 
@@ -151,8 +153,8 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   const quickActions = [
     { label: 'Member List', icon: Users, view: 'members', color: 'bg-blue-500' },
     { label: 'Reports', icon: FileText, view: 'statements', color: 'bg-indigo-500' },
+    { label: 'Inventory', icon: Boxes, view: 'inventory', color: 'bg-emerald-500' },
     { label: 'Accounts', icon: UserCircle, view: 'accounts', color: 'bg-purple-500' },
-    { label: 'Import', icon: Download, view: 'import', color: 'bg-slate-500' },
   ];
 
   if (!isMounted) return null;
@@ -162,35 +164,40 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       <section>
         <div className="flex items-center justify-between mb-6 px-1">
           <div>
-            <h2 className="text-2xl font-headline font-black text-foreground tracking-tight">Daily Shift</h2>
-            <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest mt-0.5">Quick Entry</p>
+            <h2 className="text-2xl font-headline font-black text-foreground tracking-tight">Management</h2>
+            <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest mt-0.5">Quick Controls</p>
           </div>
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 rounded-full h-10 w-10">
-                <Settings2 className="w-5 h-5" />
+          <div className="flex space-x-2">
+             <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 rounded-full h-10 w-10" onClick={() => onNavigate('inventory')}>
+                <Boxes className="w-5 h-5" />
               </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-3xl max-w-[90vw] sm:max-w-md">
-              <DialogHeader><DialogTitle className="font-headline font-black">Adjust Product Rates</DialogTitle></DialogHeader>
-              <form onSubmit={handleSavePrices} className="space-y-6 py-4">
-                <div className="grid grid-cols-2 gap-4">
-                  {(Object.keys(editPrices) as ProductType[]).map((type) => (
-                    <div key={type} className="space-y-2">
-                      <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">{type} (₹)</label>
-                      <Input 
-                        type="number" 
-                        value={editPrices[type]} 
-                        onChange={e => setEditPrices({...editPrices, [type]: parseFloat(e.target.value) || 0})} 
-                        className="rounded-xl h-12 font-bold border-primary/10"
-                      />
-                    </div>
-                  ))}
-                </div>
-                <Button type="submit" className="w-full h-14 rounded-2xl font-black text-lg shadow-lg shadow-primary/20">Update Rates</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 rounded-full h-10 w-10">
+                  <Settings2 className="w-5 h-5" />
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="rounded-3xl max-w-[90vw] sm:max-w-md">
+                <DialogHeader><DialogTitle className="font-headline font-black">Adjust Product Rates</DialogTitle></DialogHeader>
+                <form onSubmit={handleSavePrices} className="space-y-6 py-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    {(Object.keys(editPrices) as ProductType[]).map((type) => (
+                      <div key={type} className="space-y-2">
+                        <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">{type} (₹)</label>
+                        <Input 
+                          type="number" 
+                          value={editPrices[type]} 
+                          onChange={e => setEditPrices({...editPrices, [type]: parseFloat(e.target.value) || 0})} 
+                          className="rounded-xl h-12 font-bold border-primary/10"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <Button type="submit" className="w-full h-14 rounded-2xl font-black text-lg shadow-lg shadow-primary/20">Update Rates</Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
         
         <div className="grid grid-cols-2 gap-4">
@@ -213,6 +220,33 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             </Card>
           ))}
         </div>
+      </section>
+
+      <section>
+        <div className="flex items-center space-x-2 mb-4 px-1">
+          <Boxes className="w-5 h-5 text-accent" />
+          <h3 className="font-headline font-black text-sm tracking-tight">Stock Left</h3>
+        </div>
+        <Card className="border-none shadow-sm rounded-[2rem] bg-white p-6 overflow-hidden">
+          <div className="space-y-6">
+            {productMeta.map((p) => {
+              const currentStock = inventory[p.type] || 0;
+              const soldToday = productTotals[p.type].qty;
+              const totalInitial = currentStock + soldToday;
+              const percentLeft = totalInitial > 0 ? (currentStock / totalInitial) * 100 : 0;
+              
+              return (
+                <div key={p.type} className="space-y-2">
+                  <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest">
+                    <span className={p.color}>{p.name}</span>
+                    <span>{currentStock.toFixed(1)} / {totalInitial.toFixed(1)} <span className="text-[9px] text-muted-foreground">{p.type === 'Milk' ? 'L' : 'Kg'}</span></span>
+                  </div>
+                  <Progress value={percentLeft} className="h-2.5 rounded-full bg-muted shadow-inner" />
+                </div>
+              );
+            })}
+          </div>
+        </Card>
       </section>
 
       <section className="relative group/charts">
@@ -250,54 +284,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
               </CarouselItem>
             ))}
           </CarouselContent>
-          <div className="flex justify-center mt-4 gap-2 md:hidden">
-            <CarouselPrevious className="relative inset-0 translate-y-0 h-8 w-8" />
-            <CarouselNext className="relative inset-0 translate-y-0 h-8 w-8" />
-          </div>
         </Carousel>
-      </section>
-
-      <section>
-        <Card className="border-none shadow-xl rounded-[2.5rem] bg-gradient-to-br from-indigo-600 to-primary text-white overflow-hidden relative">
-          <div className="absolute top-0 right-0 opacity-10 p-4">
-            <Sparkles className="w-24 h-24" />
-          </div>
-          <CardContent className="p-8">
-            <div className="flex items-center space-x-2 mb-4">
-              <Sparkles className="w-5 h-5 text-yellow-300" />
-              <h3 className="font-headline font-black text-xl tracking-tight">Mitra AI Stock Plan</h3>
-            </div>
-            <p className="text-white/70 text-xs font-medium mb-6">Let AI predict your inventory needs based on historical consumption patterns.</p>
-            
-            {!aiSuggestion ? (
-              <Button 
-                onClick={handleAiPrediction} 
-                disabled={isAiLoading}
-                className="w-full h-14 rounded-2xl bg-white text-primary hover:bg-white/90 font-black shadow-lg"
-              >
-                {isAiLoading ? "AI analyzing patterns..." : "Generate Stock Suggestion"}
-              </Button>
-            ) : (
-              <div className="space-y-4 animate-in fade-in zoom-in-95">
-                <div className="grid grid-cols-2 gap-3">
-                  {aiSuggestion.suggestedStock.map((item, idx) => (
-                    <div key={idx} className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
-                      <p className="text-[10px] font-black uppercase text-white/60 mb-1">{item.productName}</p>
-                      <p className="text-lg font-black">{item.suggestedQuantity} <span className="text-xs font-medium">{item.unit}</span></p>
-                    </div>
-                  ))}
-                </div>
-                <div className="p-4 bg-yellow-400/20 rounded-2xl border border-yellow-400/20">
-                  <p className="text-[10px] text-yellow-300 font-bold flex items-center mb-1">
-                    <Info className="w-3 h-3 mr-1" /> REASONING
-                  </p>
-                  <p className="text-xs font-medium text-white/90">{aiSuggestion.suggestedStock[0]?.reasoning || "Based on your rising weekly trends."}</p>
-                </div>
-                <Button variant="ghost" className="w-full text-white/60 hover:text-white" onClick={() => setAiSuggestion(null)}>Reset Plan</Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
       </section>
 
       <section className="relative">
