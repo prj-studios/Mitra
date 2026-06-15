@@ -1,9 +1,8 @@
-
 "use client"
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote } from 'lucide-react';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag } from 'lucide-react';
 import { storage, Member, Transaction, ProductType, Payment } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -389,10 +388,31 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                     </Button>
                   </div>
 
+                  {/* Product-wise Breakdown */}
+                  <div className="space-y-4 mb-6">
+                    <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
+                      <ShoppingBag className="w-3 h-3 mr-2" /> Product Consumption
+                    </h5>
+                    <div className="grid grid-cols-1 gap-2">
+                      {Object.entries(m.productSummary).map(([productType, summary]: [string, any]) => (
+                        <div key={productType} className="flex items-center justify-between p-3 bg-primary/5 rounded-2xl border border-primary/5">
+                          <div>
+                            <p className="text-xs font-black text-foreground">{productType}</p>
+                            <p className="text-[10px] text-muted-foreground font-bold">
+                              {summary.qty.toFixed(2)} {productType === 'Milk' ? 'L' : 'Kg'} 
+                              {summary.holidays > 0 && ` (${summary.holidays} Holidays)`}
+                            </p>
+                          </div>
+                          <p className="font-black text-primary">₹{summary.amount.toFixed(2)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 gap-4 mb-4">
                     <div className="bg-primary/5 rounded-3xl p-5 border border-primary/10">
                       <h5 className="text-[10px] font-black uppercase tracking-widest text-primary mb-4 flex items-center">
-                        <Wallet className="w-3 h-3 mr-2" /> Detailed Summary
+                        <Wallet className="w-3 h-3 mr-2" /> Financial Status
                       </h5>
                       <div className="space-y-3">
                         <div className="flex justify-between items-center">
