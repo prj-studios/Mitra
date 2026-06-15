@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -25,6 +24,8 @@ interface PaymentViewProps {
   activeProfileId: string;
 }
 
+const MAX_PAYMENT_AMOUNT = 100000;
+
 export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
@@ -38,13 +39,39 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
     setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
   }, [activeProfileId]);
 
+  const handleAmountChange = (val: string) => {
+    const num = parseFloat(val);
+    if (!isNaN(num) && num > MAX_PAYMENT_AMOUNT) {
+      setAmount(MAX_PAYMENT_AMOUNT.toString());
+      toast({ 
+        variant: "destructive", 
+        title: "Limit Reached", 
+        description: `Maximum payment amount is ₹${MAX_PAYMENT_AMOUNT.toLocaleString()}.` 
+      });
+    } else {
+      setAmount(val);
+    }
+  };
+
   const handleSavePayment = () => {
     if (!selectedMemberId) {
       toast({ variant: "destructive", title: "Missing Member", description: "Please select a member." });
       return;
     }
-    if (!amount || parseFloat(amount) <= 0) {
-      toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid amount." });
+    
+    const numAmount = parseFloat(amount);
+    
+    if (!amount || isNaN(numAmount) || numAmount <= 0) {
+      toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid positive amount." });
+      return;
+    }
+
+    if (numAmount > MAX_PAYMENT_AMOUNT) {
+      toast({ 
+        variant: "destructive", 
+        title: "Amount Too High", 
+        description: `Payment amount cannot exceed ₹${MAX_PAYMENT_AMOUNT.toLocaleString()}.` 
+      });
       return;
     }
 
@@ -52,7 +79,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
     const newPayment: Payment = {
       id: `pay-${Date.now()}-${selectedMemberId}`,
       memberId: selectedMemberId,
-      amount: parseFloat(amount),
+      amount: numAmount,
       date: date,
       mode: mode,
       note: note.trim()
@@ -63,7 +90,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
 
     toast({
       title: "Payment Recorded",
-      description: `₹${amount} received via ${mode} from ${members.find(m => m.id === selectedMemberId)?.name}`,
+      description: `₹${numAmount.toLocaleString()} received via ${mode} from ${members.find(m => m.id === selectedMemberId)?.name}`,
     });
 
     // Reset form
@@ -124,24 +151,26 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
                 <Input
                   type="number"
                   placeholder="0.00"
+                  max={MAX_PAYMENT_AMOUNT}
                   value={amount}
-                  onChange={e => setAmount(e.target.value)}
+                  onChange={e => handleAmountChange(e.target.value)}
                   className="h-16 text-3xl font-black rounded-2xl border-primary/10 bg-primary/5 focus:border-primary px-6"
                 />
                 <IndianRupee className="absolute right-6 top-1/2 -translate-y-1/2 text-primary/30 w-8 h-8" />
               </div>
+              <p className="text-[10px] text-muted-foreground px-1">Max limit: ₹1,00,000</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <Button 
                 variant="outline" 
                 className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
-                onClick={() => setAmount('500')}
+                onClick={() => handleAmountChange('500')}
               >+ ₹500</Button>
               <Button 
                 variant="outline" 
                 className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
-                onClick={() => setAmount('1000')}
+                onClick={() => handleAmountChange('1000')}
               >+ ₹1000</Button>
             </div>
 
