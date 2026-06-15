@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -78,6 +77,20 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
     toast({ title: "Member Updated" });
   };
 
+  const handleDelete = (member: Member) => {
+    if (!confirm(`Move "${member.name}" to Recycle Bin?`)) return;
+
+    // Move to bin
+    storage.moveToBin(activeProfileId, 'member', member);
+    
+    // Update active list
+    const updated = members.filter(m => m.id !== member.id);
+    storage.saveMembers(activeProfileId, updated);
+    setMembers(updated);
+    
+    toast({ title: "Moved to Bin", description: "You can restore members from the bin." });
+  };
+
   const moveMember = (id: string, direction: 'up' | 'down') => {
     const index = members.findIndex(m => m.id === id);
     if ((direction === 'up' && index === 0) || (direction === 'down' && index === members.length - 1)) return;
@@ -141,7 +154,7 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
               <div className="w-10 bg-primary/5 flex flex-col items-center justify-center border-r border-primary/10">
                 <button onClick={() => moveMember(m.id, 'up')} disabled={idx === 0} className={cn("flex-1 w-full flex items-center justify-center transition-colors", idx === 0 ? "opacity-20" : "text-primary hover:bg-primary/10")}><ChevronUp className="w-4 h-4" /></button>
                 <div className="h-px w-4 bg-primary/20" />
-                <button onClick={() => moveMember(m.id, 'down')} disabled={idx === members.length - 1} className={cn("flex-1 w-full flex items-center justify-center transition-colors", idx === members.length - 1 ? "opacity-20" : "text-primary hover:bg-primary/10")}><ChevronDown className="w-4 h-4" /></button>
+                <button onClick={() => moveMember(m.id, 'down')} disabled={idx === filteredMembers.length - 1} className={cn("flex-1 w-full flex items-center justify-center transition-colors", idx === filteredMembers.length - 1 ? "opacity-20" : "text-primary hover:bg-primary/10")}><ChevronDown className="w-4 h-4" /></button>
               </div>
 
               <div className="flex-1 p-5">
@@ -164,7 +177,7 @@ export function MemberManagement({ onBack, activeProfileId, initialEditingMember
                     </div>
                     <div className="flex space-x-1">
                       <Button variant="ghost" size="icon" className="text-primary h-9 w-9 rounded-xl hover:bg-primary/5" onClick={() => { setEditingId(m.id); setEditForm({ name: m.name, mobile: m.mobile, address: m.address }); }}><Edit2 className="w-4 h-4" /></Button>
-                      <Button variant="ghost" size="icon" className="text-destructive h-9 w-9 rounded-xl hover:bg-destructive/5" onClick={() => { if(confirm('Delete member?')) { storage.saveMembers(activeProfileId, members.filter(x => x.id !== m.id)); setMembers(prev => prev.filter(x => x.id !== m.id)); toast({ title: "Removed" }); }}}><Trash2 className="w-4 h-4" /></Button>
+                      <Button variant="ghost" size="icon" className="text-destructive h-9 w-9 rounded-xl hover:bg-destructive/5" onClick={() => handleDelete(m)}><Trash2 className="w-4 h-4" /></Button>
                     </div>
                   </div>
                 )}

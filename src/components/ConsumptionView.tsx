@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { format, addDays, startOfWeek, isSameDay, subDays, differenceInDays, startOfDay, setMonth } from 'date-fns';
-import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X, Calendar as CalendarIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit2, Check, ArrowLeft, Lock, Palmtree, X, Calendar as CalendarIcon, Trash2 } from 'lucide-react';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -78,6 +78,18 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
       isHoliday: false,
       holidayReason: ''
     });
+  };
+
+  const handleDeleteEntry = () => {
+    const tx = getTx(editingMemberId!);
+    if (tx && confirm('Move this record to bin?')) {
+      storage.moveToBin(activeProfileId, 'transaction', tx);
+      const newTxs = transactions.filter(t => t.id !== tx.id);
+      storage.saveTransactions(activeProfileId, newTxs);
+      setTransactions(newTxs);
+      setEditingMemberId(null);
+      toast({ title: "Entry Moved to Bin" });
+    }
   };
 
   const saveEdit = () => {
@@ -314,6 +326,9 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                       <div className="flex space-x-2">
                         <Button className="flex-1 h-12 bg-accent hover:bg-accent/90 text-white font-bold rounded-xl shadow-lg shadow-accent/20" onClick={saveEdit}>
                           <Check className="w-5 h-5 mr-2" /> Save Entry
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl border border-destructive/20 text-destructive hover:bg-destructive/5" onClick={handleDeleteEntry}>
+                          <Trash2 className="w-5 h-5" />
                         </Button>
                         <Button variant="outline" className="h-12 rounded-xl border-primary/10 text-muted-foreground font-bold px-6" onClick={() => setEditingMemberId(null)}>
                           Cancel

@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -12,6 +11,7 @@ import { StatementsView } from '@/components/StatementsView';
 import { ImportView } from '@/components/ImportDataView';
 import { AccountManagement } from '@/components/AccountManagement';
 import { PaymentView } from '@/components/PaymentView';
+import { BinView } from '@/components/BinView';
 import { Toaster } from '@/components/ui/toaster';
 import { ProductType, storage } from '@/lib/storage';
 
@@ -83,6 +83,8 @@ export default function Home() {
         return <AccountManagement onBack={onBack} onSelectProfile={handleSetProfile} />;
       case 'payments':
         return <PaymentView onBack={onBack} activeProfileId={activeProfileId!} />;
+      case 'bin':
+        return <BinView onBack={onBack} activeProfileId={activeProfileId!} />;
       default:
         return <Dashboard onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
     }

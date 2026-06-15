@@ -4,6 +4,7 @@ export interface Member {
   displayOrder: number;
   mobile?: string;
   address?: string;
+  deletedAt?: number;
 }
 
 export type ProductType = 'Milk' | 'Paneer' | 'Ghee' | 'Dahi';
@@ -21,6 +22,7 @@ export interface Transaction {
   holidayReason?: string;
   isDuplicate?: boolean;
   originalId?: string;
+  deletedAt?: number;
 }
 
 export type PaymentMode = 'Cash' | 'Online';
@@ -34,6 +36,7 @@ export interface Payment {
   note?: string;
   isDuplicate?: boolean;
   originalId?: string;
+  deletedAt?: number;
 }
 
 export interface Profile {
@@ -54,8 +57,15 @@ const STORAGE_KEYS = {
   PAYMENTS: 'milkmitra_payments',
   PROFILES: 'milkmitra_profiles',
   ACTIVE_PROFILE: 'milkmitra_active_profile',
-  PRICES: 'milkmitra_prices'
+  PRICES: 'milkmitra_prices',
+  BIN: 'milkmitra_bin'
 };
+
+export interface TrashItem {
+  type: 'member' | 'transaction' | 'payment';
+  data: any;
+  deletedAt: number;
+}
 
 export const storage = {
   getProfiles: (): Profile[] => {
@@ -77,7 +87,8 @@ export const storage = {
   getMembers: (profileId: string): Member[] => {
     if (typeof window === 'undefined' || !profileId) return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.MEMBERS}_${profileId}`);
-    return data ? JSON.parse(data) : [];
+    const members = data ? JSON.parse(data) : [];
+    return members.filter((m: Member) => !m.deletedAt);
   },
   saveMembers: (profileId: string, members: Member[]) => {
     if (!profileId) return;
@@ -86,7 +97,8 @@ export const storage = {
   getTransactions: (profileId: string): Transaction[] => {
     if (typeof window === 'undefined' || !profileId) return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.TRANSACTIONS}_${profileId}`);
-    return data ? JSON.parse(data) : [];
+    const txs = data ? JSON.parse(data) : [];
+    return txs.filter((t: Transaction) => !t.deletedAt);
   },
   saveTransactions: (profileId: string, txs: Transaction[]) => {
     if (!profileId) return;
@@ -95,7 +107,8 @@ export const storage = {
   getPayments: (profileId: string): Payment[] => {
     if (typeof window === 'undefined' || !profileId) return [];
     const data = localStorage.getItem(`${STORAGE_KEYS.PAYMENTS}_${profileId}`);
-    return data ? JSON.parse(data) : [];
+    const payments = data ? JSON.parse(data) : [];
+    return payments.filter((p: Payment) => !p.deletedAt);
   },
   savePayments: (profileId: string, payments: Payment[]) => {
     if (!profileId) return;
@@ -110,5 +123,24 @@ export const storage = {
   savePrices: (profileId: string, prices: Prices) => {
     if (!profileId) return;
     localStorage.setItem(`${STORAGE_KEYS.PRICES}_${profileId}`, JSON.stringify(prices));
+  },
+  // Bin Logic
+  getBin: (profileId: string): TrashItem[] => {
+    if (typeof window === 'undefined' || !profileId) return [];
+    const data = localStorage.getItem(`${STORAGE_KEYS.BIN}_${profileId}`);
+    return data ? JSON.parse(data) : [];
+  },
+  saveBin: (profileId: string, items: TrashItem[]) => {
+    if (!profileId) return;
+    localStorage.setItem(`${STORAGE_KEYS.BIN}_${profileId}`, JSON.stringify(items));
+  },
+  moveToBin: (profileId: string, type: TrashItem['type'], item: any) => {
+    const bin = storage.getBin(profileId);
+    const trashItem: TrashItem = {
+      type,
+      data: { ...item, deletedAt: Date.now() },
+      deletedAt: Date.now()
+    };
+    storage.saveBin(profileId, [...bin, trashItem]);
   }
 };
