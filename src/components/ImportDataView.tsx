@@ -1,8 +1,7 @@
-
 "use client"
 
 import React, { useState, useRef } from 'react';
-import { ArrowLeft, Upload, AlertCircle, FileText, FileCode, CheckCircle2, Database, Info, FileSpreadsheet, Download } from 'lucide-react';
+import { ArrowLeft, Upload, AlertCircle, FileText, FileCode, CheckCircle2, Database, Info, FileSpreadsheet, Download, Copy } from 'lucide-react';
 import { storage } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -24,43 +23,72 @@ export function ImportView({ onBack, activeProfileId }: ImportViewProps) {
   const processImportedData = (data: any) => {
     let importedMembers = 0;
     let importedTxs = 0;
+    let duplicateTxs = 0;
 
     if (data.members && Array.isArray(data.members)) {
       const currentMembers = storage.getMembers(activeProfileId);
-      // Basic merge logic: add if ID doesn't exist
       const newMembers = [...currentMembers];
       data.members.forEach((m: any) => {
         if (!newMembers.find(em => em.id === m.id)) {
           newMembers.push(m);
+          importedMembers++;
         }
       });
       storage.saveMembers(activeProfileId, newMembers);
-      importedMembers = data.members.length;
     }
 
     if (data.transactions && Array.isArray(data.transactions)) {
       const currentTxs = storage.getTransactions(activeProfileId);
       const newTxs = [...currentTxs];
       data.transactions.forEach((t: any) => {
-        if (!newTxs.find(et => et.id === t.id)) {
+        const existing = currentTxs.find(et => et.id === t.id);
+        if (existing) {
+          // Add as duplicate record
+          newTxs.push({
+            ...t,
+            id: `${t.id}-dup-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+            isDuplicate: true,
+            originalId: t.id
+          });
+          duplicateTxs++;
+        } else {
           newTxs.push(t);
+          importedTxs++;
         }
       });
       storage.saveTransactions(activeProfileId, newTxs);
-      importedTxs = data.transactions.length;
     }
 
-    return { importedMembers, importedTxs };
+    if (data.payments && Array.isArray(data.payments)) {
+      const currentPayments = storage.getPayments(activeProfileId);
+      const newPayments = [...currentPayments];
+      data.payments.forEach((p: any) => {
+        const existing = currentPayments.find(ep => ep.id === p.id);
+        if (existing) {
+          newPayments.push({
+            ...p,
+            id: `${p.id}-dup-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+            isDuplicate: true,
+            originalId: p.id
+          });
+        } else {
+          newPayments.push(p);
+        }
+      });
+      storage.savePayments(activeProfileId, newPayments);
+    }
+
+    return { importedMembers, importedTxs, duplicateTxs };
   };
 
   const handleTextImport = async () => {
     try {
       setImporting(true);
       const data = JSON.parse(jsonInput);
-      const { importedMembers, importedTxs } = processImportedData(data);
+      const { importedMembers, importedTxs, duplicateTxs } = processImportedData(data);
       toast({ 
         title: "Import Successful", 
-        description: `Imported ${importedMembers} members and ${importedTxs} transactions.` 
+        description: `Imported ${importedMembers} members, ${importedTxs} new records, and found ${duplicateTxs} duplicates.` 
       });
       setJsonInput('');
       onBack();
@@ -85,8 +113,8 @@ export function ImportView({ onBack, activeProfileId }: ImportViewProps) {
 
         if (extension === 'json') {
           const data = JSON.parse(result as string);
-          const { importedMembers, importedTxs } = processImportedData(data);
-          toast({ title: "JSON Imported", description: `Merged ${importedMembers} members and ${importedTxs} records.` });
+          const { importedMembers, importedTxs, duplicateTxs } = processImportedData(data);
+          toast({ title: "JSON Imported", description: `Merged ${importedMembers} members, ${importedTxs} records. ${duplicateTxs} duplicates flagged.` });
           onBack();
         } else if (extension === 'xlsx' || extension === 'xls') {
           const dataBuffer = result as ArrayBuffer;
@@ -184,7 +212,7 @@ export function ImportView({ onBack, activeProfileId }: ImportViewProps) {
           <Info className="h-5 w-5 text-primary" />
           <AlertTitle className="text-primary font-black ml-2 mb-2">Import Safeguard</AlertTitle>
           <AlertDescription className="text-xs font-medium leading-relaxed opacity-70">
-            Importing data will merge records with your current ledger. We automatically check for duplicates to keep your data clean.
+            Importing data will merge records. If a duplicate entry is detected, it will be flagged and shown in reports with a special symbol for comparison.
           </AlertDescription>
         </Alert>
 

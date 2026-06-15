@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, subWeeks, subMonths, isSameDay, isSameMonth } from 'date-fns';
-import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag } from 'lucide-react';
+import { Calendar, Sparkles, ArrowLeft, ChevronDown, ChevronUp, FileDown, Download, UserPlus, FileSpreadsheet, Image as ImageIcon, FileJson, TrendingUp, Users, Palmtree, IndianRupee, Wallet, Landmark, CreditCard, Banknote, ShoppingBag, Copy, AlertCircle } from 'lucide-react';
 import { storage, Member, Transaction, ProductType, Payment } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -90,14 +90,17 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       
       const productSummary = memberTxs.reduce((acc, t) => {
         if (!acc[t.productType]) acc[t.productType] = { qty: 0, amount: 0, holidays: 0 };
-        acc[t.productType].qty += (t.quantityMain || 0) + (t.quantitySub || 0) / 1000;
-        acc[t.productType].amount += t.totalAmount;
-        if (t.isHoliday) acc[t.productType].holidays++;
+        // Only count non-duplicate amounts for the main summary totals
+        if (!t.isDuplicate) {
+          acc[t.productType].qty += (t.quantityMain || 0) + (t.quantitySub || 0) / 1000;
+          acc[t.productType].amount += t.totalAmount;
+          if (t.isHoliday) acc[t.productType].holidays++;
+        }
         return acc;
       }, {} as Record<string, {qty: number, amount: number, holidays: number}>);
 
-      const totalConsumption = memberTxs.reduce((sum, t) => sum + t.totalAmount, 0);
-      const totalDeposited = memberPayments.reduce((sum, p) => sum + p.amount, 0);
+      const totalConsumption = memberTxs.filter(t => !t.isDuplicate).reduce((sum, t) => sum + t.totalAmount, 0);
+      const totalDeposited = memberPayments.filter(p => !p.isDuplicate).reduce((sum, p) => sum + p.amount, 0);
       const pendingBalance = totalConsumption - totalDeposited;
 
       return {
@@ -106,7 +109,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
         totalConsumption,
         totalDeposited,
         pendingBalance,
-        txCount: memberTxs.length,
+        txCount: memberTxs.filter(t => !t.isDuplicate).length,
         transactions: memberTxs,
         memberPayments
       };
@@ -190,7 +193,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
         const subUnit = type === 'Milk' ? 'Milliliter' : 'Gram';
 
         const tableData = txs.map(t => [
-          format(new Date(t.date), 'dd MMM'),
+          `${format(new Date(t.date), 'dd MMM')}${t.isDuplicate ? ' (Dup)' : ''}`,
           t.isHoliday ? `Holiday (${t.holidayReason || 'N/A'})` : `${t.quantityMain} ${unit} ${t.quantitySub} ${subUnit}`,
           t.isHoliday ? '-' : `Rs. ${t.rate.toFixed(2)}`,
           `Rs. ${t.totalAmount.toFixed(2)}`
@@ -218,7 +221,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       currentY += 10;
 
       const paymentData = memberData.memberPayments.map((p: Payment) => [
-        format(new Date(p.date), 'dd MMM yyyy'),
+        `${format(new Date(p.date), 'dd MMM yyyy')}${p.isDuplicate ? ' (Dup)' : ''}`,
         p.mode || 'Cash',
         p.note || '-',
         `Rs. ${p.amount.toFixed(2)}`
@@ -402,19 +405,43 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                     <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
                       <ShoppingBag className="w-3 h-3 mr-2" /> Product Consumption
                     </h5>
-                    <div className="grid grid-cols-1 gap-2">
-                      {Object.entries(m.productSummary).map(([productType, summary]: [string, any]) => (
-                        <div key={productType} className="flex items-center justify-between p-3 bg-primary/5 rounded-2xl border border-primary/5">
-                          <div>
-                            <p className="text-xs font-black text-foreground">{productType}</p>
-                            <p className="text-[10px] text-muted-foreground font-bold">
-                              {summary.qty.toFixed(2)} {productType === 'Milk' ? 'L' : 'Kg'} 
-                              {summary.holidays > 0 && ` (${summary.holidays} Holidays)`}
-                            </p>
+                    <div className="grid grid-cols-1 gap-4">
+                      {Object.entries(m.productSummary).map(([productType, summary]: [string, any]) => {
+                        const productTxs = m.transactions.filter((t: Transaction) => t.productType === productType);
+                        return (
+                          <div key={productType} className="space-y-2">
+                            <div className="flex items-center justify-between p-3 bg-primary/5 rounded-2xl border border-primary/5">
+                              <div>
+                                <p className="text-xs font-black text-foreground">{productType}</p>
+                                <p className="text-[10px] text-muted-foreground font-bold">
+                                  {summary.qty.toFixed(2)} {productType === 'Milk' ? 'L' : 'Kg'} 
+                                  {summary.holidays > 0 && ` (${summary.holidays} Holidays)`}
+                                </p>
+                              </div>
+                              <p className="font-black text-primary">₹{summary.amount.toFixed(2)}</p>
+                            </div>
+                            
+                            {/* Render individual transactions, highlighting duplicates */}
+                            <div className="ml-4 space-y-1">
+                              {productTxs.map((t: Transaction) => (
+                                <div key={t.id} className={cn(
+                                  "flex items-center justify-between text-[10px] px-3 py-1.5 rounded-lg",
+                                  t.isDuplicate ? "bg-amber-50 border border-amber-100 italic" : "bg-muted/30"
+                                )}>
+                                  <div className="flex items-center space-x-2">
+                                    {t.isDuplicate && <Copy className="w-3 h-3 text-amber-600" />}
+                                    <span className="font-bold">{format(new Date(t.date), 'dd MMM')}</span>
+                                    {t.isDuplicate && (
+                                      <Badge variant="outline" className="h-4 px-1 text-[8px] border-amber-200 text-amber-700 bg-amber-100/50 uppercase">Duplicate Entry</Badge>
+                                    )}
+                                  </div>
+                                  <span className={cn(t.isDuplicate && "text-amber-700 font-bold")}>₹{t.totalAmount.toFixed(2)}</span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                          <p className="font-black text-primary">₹{summary.amount.toFixed(2)}</p>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 

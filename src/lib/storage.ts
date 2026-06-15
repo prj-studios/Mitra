@@ -19,6 +19,8 @@ export interface Transaction {
   totalAmount: number;
   isHoliday?: boolean;
   holidayReason?: string;
+  isDuplicate?: boolean;
+  originalId?: string;
 }
 
 export type PaymentMode = 'Cash' | 'Online';
@@ -30,6 +32,8 @@ export interface Payment {
   date: string; // YYYY-MM-DD
   mode: PaymentMode;
   note?: string;
+  isDuplicate?: boolean;
+  originalId?: string;
 }
 
 export interface Profile {
