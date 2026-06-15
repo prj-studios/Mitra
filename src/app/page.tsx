@@ -27,11 +27,13 @@ export default function Home() {
     setActiveProfileId(storage.getActiveProfileId());
   }, []);
 
-  // Reset scroll to top whenever the view changes
+  // Force scroll to top whenever the view changes to ensure page starts from Top View
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = 0;
+      scrollRef.current.scrollTo(0, 0);
     }
+    // Also scroll window just in case
+    window.scrollTo(0, 0);
   }, [currentView]);
 
   const handleSetProfile = (id: string | null) => {
