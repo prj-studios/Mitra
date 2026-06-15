@@ -1,10 +1,10 @@
-
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { storage, Transaction, ProductType, Prices } from '@/lib/storage';
 import { format } from 'date-fns';
 import {
