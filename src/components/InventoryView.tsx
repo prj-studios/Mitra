@@ -63,23 +63,20 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   };
 
   const handleInputChange = (type: ProductType, field: 'main' | 'sub', value: string) => {
-    let num = parseFloat(value) || 0;
+    // Strict 3-digit truncation as requested (e.g., 456789 -> 456)
+    const cleanValue = value.replace(/[^0-9]/g, '');
+    const truncatedValue = cleanValue.slice(0, 3);
+    let num = parseInt(truncatedValue) || 0;
     
-    if (field === 'main' && num > MAX_MAIN_VALUE) {
-      num = MAX_MAIN_VALUE;
+    // Safety Limits
+    const max = field === 'main' ? MAX_MAIN_VALUE : MAX_SUB_VALUE;
+    
+    if (num > max) {
+      num = max;
       toast({ 
         variant: "destructive", 
         title: "Limit Reached", 
-        description: `Storage cannot exceed ${MAX_MAIN_VALUE} units.` 
-      });
-    }
-    
-    if (field === 'sub' && num > MAX_SUB_VALUE) {
-      num = MAX_SUB_VALUE;
-      toast({ 
-        variant: "destructive", 
-        title: "Limit Reached", 
-        description: `Sub-quantity cannot exceed ${MAX_SUB_VALUE} units.` 
+        description: `Value cannot exceed ${max}.` 
       });
     }
 
@@ -87,7 +84,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
       ...prev,
       [type]: {
         ...prev[type],
-        [field]: Math.max(0, num)
+        [field]: num
       }
     }));
   };
@@ -133,7 +130,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                   </div>
                   <div>
                     <h3 className="font-headline font-black text-lg">{p.type} Storage</h3>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Enter precise quantity</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Max 500 units / 1000 sub-units</p>
                   </div>
                 </div>
 

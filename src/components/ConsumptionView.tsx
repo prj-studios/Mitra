@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -133,7 +134,9 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const handleNumericInputChange = (field: string, val: string, isInteger: boolean = false) => {
-    let numericVal = parseFloat(val);
+    // Strict 3-digit truncation as per user request (e.g., 456789 -> 456)
+    const truncatedVal = val.replace(/[^0-9.]/g, '').slice(0, 3);
+    let numericVal = parseFloat(truncatedVal);
     if (isNaN(numericVal)) numericVal = 0;
     if (isInteger) numericVal = Math.floor(numericVal);
     setEditForm(prev => ({ ...prev, [field]: Math.max(0, numericVal) }));
