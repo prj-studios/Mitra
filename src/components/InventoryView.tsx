@@ -1,14 +1,11 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Package, Save, RefreshCcw, TrendingUp, AlertTriangle, CheckCircle2, IndianRupee } from 'lucide-react';
+import { ArrowLeft, Package, Save, TrendingUp, CheckCircle2, Droplet, Weight } from 'lucide-react';
 import { storage, Inventory, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Slider } from '@/components/ui/slider';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -17,38 +14,66 @@ interface InventoryViewProps {
   activeProfileId: string;
 }
 
+interface GranularInventory {
+  main: number;
+  sub: number;
+}
+
 export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
-  const [inventory, setInventory] = useState<Inventory>({ Milk: 0, Paneer: 0, Ghee: 0, Dahi: 0 });
-  const [tempInventory, setTempInventory] = useState<Inventory>(inventory);
+  const [granularInventory, setGranularInventory] = useState<Record<ProductType, GranularInventory>>({
+    Milk: { main: 0, sub: 0 },
+    Paneer: { main: 0, sub: 0 },
+    Ghee: { main: 0, sub: 0 },
+    Dahi: { main: 0, sub: 0 },
+  });
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
     if (activeProfileId) {
       const inv = storage.getInventory(activeProfileId);
-      setInventory(inv);
-      setTempInventory(inv);
+      const newGranular: Record<ProductType, GranularInventory> = {
+        Milk: { main: Math.floor(inv.Milk || 0), sub: Math.round(((inv.Milk || 0) % 1) * 1000) },
+        Paneer: { main: Math.floor(inv.Paneer || 0), sub: Math.round(((inv.Paneer || 0) % 1) * 1000) },
+        Ghee: { main: Math.floor(inv.Ghee || 0), sub: Math.round(((inv.Ghee || 0) % 1) * 1000) },
+        Dahi: { main: Math.floor(inv.Dahi || 0), sub: Math.round(((inv.Dahi || 0) % 1) * 1000) },
+      };
+      setGranularInventory(newGranular);
     }
   }, [activeProfileId]);
 
   const handleSave = () => {
-    storage.saveInventory(activeProfileId, tempInventory);
-    setInventory(tempInventory);
+    const finalInventory: Inventory = {
+      Milk: granularInventory.Milk.main + (granularInventory.Milk.sub / 1000),
+      Paneer: granularInventory.Paneer.main + (granularInventory.Paneer.sub / 1000),
+      Ghee: granularInventory.Ghee.main + (granularInventory.Ghee.sub / 1000),
+      Dahi: granularInventory.Dahi.main + (granularInventory.Dahi.sub / 1000),
+    };
+    
+    storage.saveInventory(activeProfileId, finalInventory);
     toast({
       title: "Inventory Updated",
-      description: "Storage quantities have been refreshed successfully.",
+      description: "Stock levels have been synchronized with your storage.",
     });
+    onBack();
   };
 
-  const handleSliderChange = (type: ProductType, val: number[]) => {
-    setTempInventory(prev => ({ ...prev, [type]: val[0] }));
+  const handleInputChange = (type: ProductType, field: 'main' | 'sub', value: string) => {
+    const num = parseFloat(value) || 0;
+    setGranularInventory(prev => ({
+      ...prev,
+      [type]: {
+        ...prev[type],
+        [field]: Math.max(0, num)
+      }
+    }));
   };
 
   const productMeta = [
-    { type: 'Milk' as ProductType, label: 'Liters', icon: Package, color: 'text-primary', bg: 'bg-primary/5', max: 500 },
-    { type: 'Paneer' as ProductType, label: 'Kilograms', icon: Package, color: 'text-orange-500', bg: 'bg-orange-50', max: 100 },
-    { type: 'Ghee' as ProductType, label: 'Kilograms', icon: Package, color: 'text-yellow-600', bg: 'bg-yellow-50', max: 50 },
-    { type: 'Dahi' as ProductType, label: 'Kilograms', icon: Package, color: 'text-blue-400', bg: 'bg-blue-50', max: 200 },
+    { type: 'Milk' as ProductType, mainUnit: 'Liters', subUnit: 'mL', icon: Droplet, color: 'text-primary', bg: 'bg-primary/5' },
+    { type: 'Paneer' as ProductType, mainUnit: 'Kg', subUnit: 'g', icon: Package, color: 'text-orange-500', bg: 'bg-orange-50' },
+    { type: 'Ghee' as ProductType, mainUnit: 'Kg', subUnit: 'g', icon: Package, color: 'text-yellow-600', bg: 'bg-yellow-50' },
+    { type: 'Dahi' as ProductType, mainUnit: 'Kg', subUnit: 'g', icon: Package, color: 'text-blue-400', bg: 'bg-blue-50' },
   ];
 
   if (!isMounted) return null;
@@ -79,51 +104,42 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
           {productMeta.map((p) => (
             <Card key={p.type} className="border-none shadow-sm rounded-3xl overflow-hidden bg-white group hover:shadow-md transition-all">
               <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center space-x-4">
-                    <div className={cn("p-4 rounded-2xl group-hover:rotate-12 transition-transform", p.bg, p.color)}>
-                      <p.icon className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-headline font-black text-lg">{p.type} Storage</h3>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Manage Capacity</p>
-                    </div>
+                <div className="flex items-center space-x-4 mb-6">
+                  <div className={cn("p-4 rounded-2xl group-hover:rotate-12 transition-transform", p.bg, p.color)}>
+                    <p.icon className="w-6 h-6" />
                   </div>
-                  <div className="text-right">
-                    <span className="text-2xl font-black text-primary">{tempInventory[p.type]}</span>
-                    <span className="text-[10px] font-bold text-muted-foreground ml-1 uppercase">{p.label}</span>
+                  <div>
+                    <h3 className="font-headline font-black text-lg">{p.type} Storage</h3>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Enter precise quantity</p>
                   </div>
                 </div>
 
-                <div className="space-y-6">
-                  <Slider 
-                    value={[tempInventory[p.type]]} 
-                    max={p.max} 
-                    step={1} 
-                    onValueChange={(val) => handleSliderChange(p.type, val)}
-                    className="cursor-pointer"
-                  />
-                  <div className="flex items-center justify-between text-[10px] font-black text-muted-foreground/40 uppercase tracking-widest">
-                    <span>Empty</span>
-                    <span>Max ({p.max} {p.label})</span>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-primary px-1">{p.mainUnit}</label>
+                    <Input 
+                      type="number" 
+                      placeholder="0"
+                      value={granularInventory[p.type].main || ''}
+                      onChange={(e) => handleInputChange(p.type, 'main', e.target.value)}
+                      className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-primary/5 focus:border-primary"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-primary px-1">{p.subUnit}</label>
+                    <Input 
+                      type="number" 
+                      placeholder="0"
+                      value={granularInventory[p.type].sub || ''}
+                      onChange={(e) => handleInputChange(p.type, 'sub', e.target.value)}
+                      className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-primary/5 focus:border-primary"
+                    />
                   </div>
                 </div>
               </CardContent>
             </Card>
           ))}
         </section>
-
-        <Card className="border-none shadow-xl rounded-[2.5rem] bg-gradient-to-br from-indigo-600 to-primary text-white overflow-hidden relative">
-          <CardContent className="p-8">
-            <div className="flex items-center space-x-3 mb-4">
-              <AlertTriangle className="w-5 h-5 text-yellow-300" />
-              <h3 className="font-headline font-black text-xl tracking-tight">System Info</h3>
-            </div>
-            <p className="text-white/70 text-xs font-medium leading-relaxed">
-              When you record daily consumption, the quantities will be automatically deducted from these storage values. Keep your stock updated for accurate tracking.
-            </p>
-          </CardContent>
-        </Card>
 
         <Button 
           className="w-full h-16 rounded-3xl bg-accent hover:bg-accent/90 text-white font-black text-xl shadow-xl shadow-accent/20 transition-all active:scale-95"
