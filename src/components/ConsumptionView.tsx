@@ -134,12 +134,21 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const handleNumericInputChange = (field: string, val: string, isInteger: boolean = false) => {
-    // Strict 3-digit truncation as per user request (e.g., 456789 -> 456)
-    const truncatedVal = val.replace(/[^0-9.]/g, '').slice(0, 3);
-    let numericVal = parseFloat(truncatedVal);
-    if (isNaN(numericVal)) numericVal = 0;
-    if (isInteger) numericVal = Math.floor(numericVal);
+    // Strict integer-only filtering and 3-digit truncation
+    // Strips everything except digits 0-9
+    const cleanVal = val.replace(/[^0-9]/g, '');
+    const truncatedVal = cleanVal.slice(0, 3);
+    let numericVal = parseInt(truncatedVal) || 0;
+    
     setEditForm(prev => ({ ...prev, [field]: Math.max(0, numericVal) }));
+  };
+
+  // Special handler for Rate which can be a float but still subject to 3-digit rule
+  const handleRateInputChange = (val: string) => {
+    const cleanVal = val.replace(/[^0-9.]/g, '');
+    const truncatedVal = cleanVal.slice(0, 5); // Allowing a few more for rate e.g. 123.4
+    let numericVal = parseFloat(truncatedVal) || 0;
+    setEditForm(prev => ({ ...prev, rate: Math.max(0, numericVal) }));
   };
 
   if (!isMounted) return null;
@@ -284,7 +293,8 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                             <div className="space-y-2">
                               <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitMain}</label>
                               <Input 
-                                type="number" 
+                                type="text"
+                                inputMode="numeric"
                                 value={editForm.quantityMain === 0 ? '' : editForm.quantityMain}
                                 placeholder="0"
                                 onChange={e => handleNumericInputChange('quantityMain', e.target.value, true)} 
@@ -294,7 +304,8 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                             <div className="space-y-2">
                               <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">{unitSub}</label>
                               <Input 
-                                type="number" 
+                                type="text"
+                                inputMode="numeric"
                                 value={editForm.quantitySub === 0 ? '' : editForm.quantitySub}
                                 placeholder="0"
                                 onChange={e => handleNumericInputChange('quantitySub', e.target.value, true)} 
@@ -305,10 +316,11 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                           <div className="space-y-2 animate-in fade-in duration-300">
                             <label className="text-[10px] font-black text-primary uppercase tracking-widest px-1">Rate (₹ per {unitMain})</label>
                             <Input 
-                              type="number" 
+                              type="text"
+                              inputMode="decimal"
                               value={editForm.rate === 0 ? '' : editForm.rate}
                               placeholder="0"
-                              onChange={e => handleNumericInputChange('rate', e.target.value)} 
+                              onChange={e => handleRateInputChange(e.target.value)} 
                               className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
                             />
                           </div>

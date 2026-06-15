@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -7,6 +8,7 @@ import { storage, Member, Payment, PaymentMode } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -58,16 +60,18 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
   }, [members, memberSearchQuery]);
 
   const handleAmountChange = (val: string) => {
-    const cleanVal = val.replace(/[^0-9.]/g, '');
-    const truncatedVal = cleanVal.slice(0, 6);
-    const num = parseFloat(truncatedVal);
+    // Strict integer-only filtering as requested for consistency
+    // Strips everything except digits
+    const cleanVal = val.replace(/[^0-9]/g, '');
+    const truncatedVal = cleanVal.slice(0, 6); // Up to 999,999
+    const num = parseInt(truncatedVal) || 0;
     
-    if (!isNaN(num) && num > MAX_PAYMENT_AMOUNT) {
-      setAmount(truncatedVal);
+    if (num > MAX_PAYMENT_AMOUNT) {
+      setAmount(MAX_PAYMENT_AMOUNT.toString());
       toast({ 
         variant: "destructive", 
         title: "Limit Warning", 
-        description: `Amount exceeds the ₹${MAX_PAYMENT_AMOUNT.toLocaleString()} limit.` 
+        description: `Capped at ₹${MAX_PAYMENT_AMOUNT.toLocaleString()}.` 
       });
     } else {
       setAmount(truncatedVal);
@@ -83,16 +87,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
     const numAmount = parseFloat(amount);
     
     if (!amount || isNaN(numAmount) || numAmount <= 0) {
-      toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid positive amount." });
-      return;
-    }
-
-    if (numAmount > MAX_PAYMENT_AMOUNT) {
-      toast({ 
-        variant: "destructive", 
-        title: "Amount Too High", 
-        description: `Payment amount cannot exceed ₹${MAX_PAYMENT_AMOUNT.toLocaleString()}.` 
-      });
+      toast({ variant: "destructive", title: "Invalid Amount", description: "Please enter a valid amount." });
       return;
     }
 
@@ -148,7 +143,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
               </div>
               {selectedMemberId && (
                 <Badge variant="outline" className="text-[10px] font-bold border-primary/20 text-primary bg-primary/5">
-                  Member Selected
+                  Selected
                 </Badge>
               )}
             </CardTitle>
@@ -178,7 +173,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
               </SelectTrigger>
               <SelectContent className="rounded-2xl max-h-[300px]">
                 {filteredMembers.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-muted-foreground font-medium">No members match your search</div>
+                  <div className="p-4 text-center text-xs text-muted-foreground font-medium">No matches</div>
                 ) : (
                   filteredMembers.map(m => (
                     <SelectItem key={m.id} value={m.id} className="py-3 font-bold">{m.name}</SelectItem>
@@ -201,28 +196,15 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
               <div className="relative">
                 <Input
                   type="text"
-                  inputMode="decimal"
-                  placeholder="0.00"
+                  inputMode="numeric"
+                  placeholder="0"
                   value={amount}
                   onChange={e => handleAmountChange(e.target.value)}
                   className="h-16 text-3xl font-black rounded-2xl border-primary/10 bg-primary/5 focus:border-primary px-6"
                 />
                 <IndianRupee className="absolute right-6 top-1/2 -translate-y-1/2 text-primary/30 w-8 h-8" />
               </div>
-              <p className="text-[10px] text-muted-foreground px-1">Max limit: ₹1,00,000 (1 Lakh)</p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Button 
-                variant="outline" 
-                className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
-                onClick={() => handleAmountChange((parseFloat(amount || '0') + 500).toString())}
-              >+ ₹500</Button>
-              <Button 
-                variant="outline" 
-                className="h-12 rounded-xl font-bold border-primary/10 text-primary hover:bg-primary/5"
-                onClick={() => handleAmountChange((parseFloat(amount || '0') + 1000).toString())}
-              >+ ₹1000</Button>
+              <p className="text-[10px] text-muted-foreground px-1">Max limit: ₹{MAX_PAYMENT_AMOUNT.toLocaleString()}</p>
             </div>
 
             <div className="space-y-3">
@@ -275,7 +257,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
                 <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Notes (Optional)</label>
                 <div className="relative">
                   <Input
-                    placeholder="e.g., Monthly Advance, Weekly Payment"
+                    placeholder="e.g., Monthly Advance"
                     value={note}
                     onChange={e => setNote(e.target.value)}
                     className="h-12 rounded-xl border-primary/10 bg-primary/5 pl-10 font-medium"
@@ -294,7 +276,7 @@ export function PaymentView({ onBack, activeProfileId }: PaymentViewProps) {
         >
           {isSaving ? 'Processing...' : (
             <>
-              <Save className="w-6 h-6 mr-3" /> Confirm Payment
+              <Save className="w-6 h-6 mr-3" /> Record Deposit
             </>
           )}
         </Button>

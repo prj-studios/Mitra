@@ -63,7 +63,8 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   };
 
   const handleInputChange = (type: ProductType, field: 'main' | 'sub', value: string) => {
-    // Strict 3-digit truncation as requested (e.g., 456789 -> 456)
+    // Strict integer-only filtering and 3-digit truncation as requested
+    // Strips everything including decimal points, symbols, and alphabets
     const cleanValue = value.replace(/[^0-9]/g, '');
     const truncatedValue = cleanValue.slice(0, 3);
     let num = parseInt(truncatedValue) || 0;
@@ -76,7 +77,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
       toast({ 
         variant: "destructive", 
         title: "Limit Reached", 
-        description: `Value cannot exceed ${max}.` 
+        description: `Value capped at ${max}.` 
       });
     }
 
@@ -130,7 +131,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                   </div>
                   <div>
                     <h3 className="font-headline font-black text-lg">{p.type} Storage</h3>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Max 500 units / 1000 sub-units</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Limit: {MAX_MAIN_VALUE} Units</p>
                   </div>
                 </div>
 
@@ -138,7 +139,8 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-primary px-1">{p.mainUnit}</label>
                     <Input 
-                      type="number" 
+                      type="text"
+                      inputMode="numeric"
                       placeholder="0"
                       value={granularInventory[p.type].main || ''}
                       onChange={(e) => handleInputChange(p.type, 'main', e.target.value)}
@@ -148,7 +150,8 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-primary px-1">{p.subUnit}</label>
                     <Input 
-                      type="number" 
+                      type="text"
+                      inputMode="numeric"
                       placeholder="0"
                       value={granularInventory[p.type].sub || ''}
                       onChange={(e) => handleInputChange(p.type, 'sub', e.target.value)}
