@@ -1,7 +1,7 @@
 "use client"
 
 import React from 'react';
-import { Menu, Milk, Heart, Trash2 } from 'lucide-react';
+import { Menu, Milk, Heart, Trash2, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -33,8 +33,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
         </div>
 
         <div className="flex items-center space-x-1">
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive transition-colors" onClick={() => onMenuClick('bin')}>
-            <Trash2 className="w-5 h-5" />
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary transition-colors" onClick={() => onMenuClick('import')}>
+            <Download className="w-5 h-5" />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -48,6 +48,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
               <DropdownMenuItem onClick={() => onMenuClick('consumption')}>Daily Consumption</DropdownMenuItem>
               <DropdownMenuItem onClick={() => onMenuClick('members')}>Member List</DropdownMenuItem>
               <DropdownMenuItem onClick={() => onMenuClick('statements')}>Generate Reports</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onMenuClick('import')}>Import Data</DropdownMenuItem>
               <DropdownMenuItem onClick={() => onMenuClick('bin')}>Recycle Bin</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

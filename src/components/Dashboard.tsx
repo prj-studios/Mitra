@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info, ChevronRight, ChevronLeft, Boxes } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info, ChevronRight, ChevronLeft, Boxes, Upload } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -151,10 +151,10 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   ];
 
   const quickActions = [
-    { label: 'Member List', icon: Users, view: 'members', color: 'bg-blue-500' },
+    { label: 'Members', icon: Users, view: 'members', color: 'bg-blue-500' },
     { label: 'Reports', icon: FileText, view: 'statements', color: 'bg-indigo-500' },
+    { label: 'Import', icon: Upload, view: 'import', color: 'bg-amber-500' },
     { label: 'Inventory', icon: Boxes, view: 'inventory', color: 'bg-emerald-500' },
-    { label: 'Accounts', icon: UserCircle, view: 'accounts', color: 'bg-purple-500' },
   ];
 
   if (!isMounted) return null;

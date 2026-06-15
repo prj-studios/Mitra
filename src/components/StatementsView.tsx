@@ -104,7 +104,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
   const getAggregatedData = (start: Date, end: Date) => {
     if (!members.length) return [];
     
-    const filteredMembers = searchQuery.trim() === '' 
+    const filteredMembersList = searchQuery.trim() === '' 
       ? members 
       : members.filter(m => 
           m.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -112,7 +112,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
           m.address?.toLowerCase().includes(searchQuery.toLowerCase())
         );
 
-    return filteredMembers.map(member => {
+    return filteredMembersList.map(member => {
       const memberTxs = transactions.filter(t => {
         const txDate = new Date(t.date);
         return t.memberId === member.id && isWithinInterval(txDate, { 
@@ -181,10 +181,9 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     return Array.from({ length: 12 }, (_, i) => startOfMonth(subMonths(new Date(), i)));
   }, [isMounted]);
 
-  const createStatementPdf = (memberData: any, periodLabel: string) => {
+  const handleDownloadPdf = (memberData: any, periodLabel: string) => {
     const doc = new jspdf();
     const pageWidth = doc.internal.pageSize.getWidth();
-
     doc.setFontSize(22);
     doc.setTextColor(23, 109, 186);
     doc.text('Milk Mitra Statement', pageWidth / 2, 20, { align: 'center' });
@@ -193,7 +192,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     doc.text(`Period: ${periodLabel}`, pageWidth / 2, 28, { align: 'center' });
     doc.setDrawColor(23, 109, 186);
     doc.line(20, 32, pageWidth - 20, 32);
-
     doc.setFontSize(14);
     doc.setTextColor(0);
     doc.setFont('helvetica', 'bold');
@@ -202,10 +200,9 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
     doc.setFont('helvetica', 'normal');
     doc.text(`${memberData.name}`, 45, 42);
     if (memberData.mobile) doc.text(`Contact: ${memberData.mobile}`, 20, 48);
-
     let currentY = 60;
     if (memberData.transactions.length > 0) {
-      const tableData = memberData.transactions.map((t: Transaction) => [
+      const tableData = memberData.transactions.filter((t: any) => !t.isDuplicate).map((t: Transaction) => [
         format(new Date(t.date), 'dd MMM'),
         t.productType,
         t.isHoliday ? 'Holiday' : `${t.quantityMain}.${t.quantitySub}`,
@@ -221,17 +218,10 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
       });
       currentY = (doc as any).lastAutoTable.finalY + 15;
     }
-
     doc.setFont('helvetica', 'bold');
     doc.text(`Total Bill: Rs. ${memberData.totalConsumption.toFixed(0)}`, pageWidth - 20, currentY, { align: 'right' });
     doc.text(`Paid: Rs. ${memberData.totalDeposited.toFixed(0)}`, pageWidth - 20, currentY + 7, { align: 'right' });
     doc.text(`Balance: Rs. ${memberData.pendingBalance.toFixed(0)}`, pageWidth - 20, currentY + 14, { align: 'right' });
-
-    return doc;
-  };
-
-  const handleDownloadPdf = (memberData: any, periodLabel: string) => {
-    const doc = createStatementPdf(memberData, periodLabel);
     doc.save(`${memberData.name}_Statement.pdf`);
     toast({ title: "PDF Ready" });
   };
@@ -309,7 +299,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                   <div className="px-6 pb-6 animate-in slide-in-from-top-4">
                     <div className="h-px bg-primary/5 w-full mb-6" />
                     
-                    {/* Mitra AI Account Review */}
                     <div className="mb-6 p-5 bg-gradient-to-br from-primary/5 to-indigo-50 rounded-3xl border border-primary/10">
                       <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center space-x-2">
@@ -342,23 +331,68 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
                       </Button>
                     </div>
 
-                    <div className="space-y-4">
-                      <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
-                        <ShoppingBag className="w-3 h-3 mr-2" /> Breakdown
-                      </h5>
-                      <div className="grid grid-cols-1 gap-2">
-                        {Object.entries(m.productSummary).map(([type, s]: [string, any]) => (
-                          <div key={type} className="flex justify-between items-center p-3 bg-primary/5 rounded-2xl border border-primary/5">
-                            <div>
-                              <p className="text-[10px] font-black">{type}</p>
-                              <p className="text-[9px] text-muted-foreground font-bold flex items-center">
-                                {type === 'Milk' ? <Droplet className="w-3 h-3 mr-1" /> : <Weight className="w-3 h-3 mr-1" />}
-                                {s.qty.toFixed(3)} {type === 'Milk' ? 'L' : 'Kg'}
-                              </p>
+                    <div className="space-y-6">
+                      <div className="space-y-2">
+                        <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
+                          <ShoppingBag className="w-3 h-3 mr-2" /> Product Summary
+                        </h5>
+                        <div className="grid grid-cols-1 gap-2">
+                          {Object.entries(m.productSummary).map(([type, s]: [string, any]) => (
+                            <div key={type} className="flex justify-between items-center p-3 bg-primary/5 rounded-2xl border border-primary/5">
+                              <div>
+                                <p className="text-[10px] font-black">{type}</p>
+                                <p className="text-[9px] text-muted-foreground font-bold flex items-center">
+                                  {type === 'Milk' ? <Droplet className="w-3 h-3 mr-1" /> : <Weight className="w-3 h-3 mr-1" />}
+                                  {s.qty.toFixed(3)} {type === 'Milk' ? 'L' : 'Kg'}
+                                </p>
+                              </div>
+                              <p className="font-black text-primary text-xs">₹{s.amount.toFixed(0)}</p>
                             </div>
-                            <p className="font-black text-primary text-xs">₹{s.amount.toFixed(0)}</p>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <h5 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center">
+                          <FileText className="w-3 h-3 mr-2" /> Detailed Activity
+                        </h5>
+                        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 no-scrollbar">
+                          {m.transactions.map((t: Transaction) => (
+                            <div key={t.id} className={cn(
+                              "flex justify-between items-center p-3 rounded-xl border transition-all",
+                              t.isDuplicate ? "bg-amber-50/50 border-amber-100" : "bg-white border-primary/5"
+                            )}>
+                              <div className="flex items-center space-x-3">
+                                {t.isDuplicate ? (
+                                  <div className="p-2 rounded-lg bg-amber-100 text-amber-600">
+                                    <Copy className="w-3 h-3" />
+                                  </div>
+                                ) : (
+                                  <div className="text-[10px] font-black text-primary/40 bg-primary/5 w-8 h-8 rounded-lg flex items-center justify-center">
+                                    {format(new Date(t.date), 'dd')}
+                                  </div>
+                                )}
+                                <div>
+                                  <div className="flex items-center space-x-2">
+                                    <p className="text-xs font-black">{t.productType}</p>
+                                    {t.isDuplicate && (
+                                      <Badge variant="outline" className="text-[8px] h-3.5 px-1 border-amber-200 text-amber-600 uppercase font-black">Duplicate Entry</Badge>
+                                    )}
+                                  </div>
+                                  <p className="text-[9px] text-muted-foreground font-bold">
+                                    {format(new Date(t.date), 'dd MMM yyyy')}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-xs font-black">₹{t.totalAmount.toFixed(0)}</p>
+                                <p className="text-[9px] text-muted-foreground font-bold">
+                                  {t.quantityMain}.{t.quantitySub} {t.productType === 'Milk' ? 'L' : 'Kg'}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -383,7 +417,6 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
           </div>
         </div>
 
-        {/* Global Smart Search for Reports */}
         <div className="relative group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
           <Input 
