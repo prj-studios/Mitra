@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -127,7 +128,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
           <TrendingUp className="w-48 h-48 rotate-12" />
         </div>
         <div className="flex items-center space-x-4 mb-6 relative z-10">
-          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-10 w-10 rounded-full" onClick={onBack}>
+          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-10 w-10 rounded-full" onClick={onBack} type="button">
             <ArrowLeft className="w-6 h-6" />
           </Button>
           <h2 className="text-2xl font-headline font-black">Stock Management</h2>
@@ -139,6 +140,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
               <Button 
                 variant="outline" 
                 className="w-full h-16 bg-white/10 border-white/20 hover:bg-white/20 text-white rounded-3xl flex items-center justify-between px-6 transition-all"
+                type="button"
               >
                 <div className="flex items-center space-x-3">
                   <div className="p-2 bg-white/20 rounded-xl">
@@ -157,7 +159,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                 mode="single" 
                 selected={selectedDate} 
                 onSelect={(d) => d && setSelectedDate(d)} 
-                disabled={(date) => date > new Date()} // Only disable future dates
+                disabled={(date) => date > new Date()} 
                 className="rounded-3xl"
               />
             </PopoverContent>
@@ -251,6 +253,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
             <Button 
               className="w-full h-16 rounded-3xl bg-accent hover:bg-accent/90 text-white font-black text-xl shadow-xl shadow-accent/20 transition-all active:scale-95"
               onClick={handleSave}
+              type="button"
             >
               <Save className="w-6 h-6 mr-3" /> Save {format(selectedDate, 'MMM dd')} Stock
             </Button>

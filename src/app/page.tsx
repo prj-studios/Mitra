@@ -1,6 +1,7 @@
+
 "use client"
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Splash } from '@/components/Splash';
 import { AppHeader } from '@/components/AppHeader';
 import { AppFooter } from '@/components/AppFooter';
@@ -17,7 +18,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { ProductType, storage } from '@/lib/storage';
 
 export default function Home() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(false);
   const [currentView, setCurrentView] = useState('home');
   const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
@@ -25,6 +26,12 @@ export default function Home() {
   const scrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    // Check if splash has been shown in this session
+    const hasShownSplash = sessionStorage.getItem('milkmitra_splash_shown');
+    if (!hasShownSplash) {
+      setShowSplash(true);
+    }
+
     setActiveProfileId(storage.getActiveProfileId());
     
     // Set initial history state for the home page
@@ -63,9 +70,10 @@ export default function Home() {
     storage.setActiveProfileId(id);
   };
 
-  if (showSplash) {
-    return <Splash onComplete={() => setShowSplash(false)} />;
-  }
+  const handleSplashComplete = () => {
+    setShowSplash(false);
+    sessionStorage.setItem('milkmitra_splash_shown', 'true');
+  };
 
   const navigateTo = (view: string, product?: ProductType, memberId?: string) => {
     const prod = product || selectedProduct;
@@ -129,6 +137,8 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background selection:bg-primary/20">
+      {showSplash && <Splash onComplete={handleSplashComplete} />}
+      
       <AppHeader onMenuClick={(view) => navigateTo(view)} />
       
       <main ref={scrollRef} className="flex-1 pb-12 overflow-y-auto scroll-smooth">
