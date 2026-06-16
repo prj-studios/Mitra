@@ -63,7 +63,7 @@ export function Splash({ onComplete }: { onComplete: () => void }) {
         </div>
       </div>
 
-      {/* Footer Branding */}
+      {/* Footer Branding - Anchored to bottom to avoid intersection */}
       <div className="absolute bottom-12 flex flex-col items-center animate-text-reveal opacity-0" style={{ animationDelay: '1.2s' }}>
         <p className="text-xs font-black text-muted-foreground/60 uppercase tracking-[0.2em] flex items-center">
           Crafted with <Heart className="w-3 h-3 mx-2 text-accent fill-accent" /> by
