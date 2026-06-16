@@ -42,6 +42,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
     setIsMounted(true);
   }, []);
 
+  // Editable window: Today and 3 days prior (Total 4 days)
   const isEditable = (date: Date) => {
     const diff = differenceInDays(startOfDay(new Date()), startOfDay(date));
     return diff >= 0 && diff <= 3;
@@ -156,7 +157,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                 mode="single" 
                 selected={selectedDate} 
                 onSelect={(d) => d && setSelectedDate(d)} 
-                disabled={(date) => !isEditable(date)}
+                disabled={(date) => date > new Date()} // Only disable future dates
                 className="rounded-3xl"
               />
             </PopoverContent>
@@ -258,7 +259,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
           <div className="p-8 text-center bg-muted/20 rounded-[2.5rem] border border-dashed border-muted-foreground/20">
             <Lock className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
             <p className="text-sm font-black text-muted-foreground uppercase tracking-widest">Historical Data Locked</p>
-            <p className="text-[10px] text-muted-foreground/60 mt-1">You can only manage stock for the last 4 days.</p>
+            <p className="text-[10px] text-muted-foreground/60 mt-1">You can view but not edit stock for dates older than 3 days.</p>
           </div>
         )}
       </div>
