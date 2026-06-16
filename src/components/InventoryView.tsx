@@ -1,16 +1,17 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Package, Save, TrendingUp, CheckCircle2, Droplet, Weight, Calendar as CalendarIcon, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Package, Save, TrendingUp, CheckCircle2, Droplet, Weight, Calendar as CalendarIcon, ChevronDown, Lock } from 'lucide-react';
 import { storage, Inventory, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
+import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { format, startOfDay } from 'date-fns';
+import { format, startOfDay, differenceInDays } from 'date-fns';
 
 interface InventoryViewProps {
   onBack: () => void;
@@ -41,6 +42,11 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
     setIsMounted(true);
   }, []);
 
+  const isEditable = (date: Date) => {
+    const diff = differenceInDays(startOfDay(new Date()), startOfDay(date));
+    return diff >= 0 && diff <= 3;
+  };
+
   useEffect(() => {
     if (activeProfileId && isMounted) {
       const inv = storage.getInventory(activeProfileId, dateStr);
@@ -55,6 +61,11 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   }, [activeProfileId, dateStr, isMounted]);
 
   const handleSave = () => {
+    if (!isEditable(selectedDate)) {
+      toast({ variant: "destructive", title: "Locked", description: "Records older than 3 days are locked." });
+      return;
+    }
+
     const finalInventory: Inventory = {
       Milk: granularInventory.Milk.main + (granularInventory.Milk.sub / 1000),
       Paneer: granularInventory.Paneer.main + (granularInventory.Paneer.sub / 1000),
@@ -71,9 +82,9 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   };
 
   const handleInputChange = (type: ProductType, field: 'main' | 'sub', value: string) => {
-    // Only allow integers
+    if (!isEditable(selectedDate)) return;
+
     const cleanValue = value.replace(/[^0-9]/g, '');
-    // Truncate to 3 digits as requested
     const truncatedValue = cleanValue.slice(0, 3);
     let num = parseInt(truncatedValue) || 0;
     
@@ -105,6 +116,8 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   ];
 
   if (!isMounted) return null;
+
+  const editable = isEditable(selectedDate);
 
   return (
     <div className="flex flex-col min-h-screen bg-background pb-24">
@@ -143,7 +156,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                 mode="single" 
                 selected={selectedDate} 
                 onSelect={(d) => d && setSelectedDate(d)} 
-                disabled={(date) => date > startOfDay(new Date())}
+                disabled={(date) => !isEditable(date)}
                 className="rounded-3xl"
               />
             </PopoverContent>
@@ -152,18 +165,41 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
       </div>
 
       <div className="px-4 py-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <section className="space-y-4">
+        <div className="flex items-center justify-center">
+          {!editable ? (
+            <Badge variant="destructive" className="rounded-full px-6 py-2 shadow-sm border-none animate-pulse">
+              <Lock className="w-4 h-4 mr-2" /> Records Locked (Older than 3 Days)
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="border-accent text-accent font-black rounded-full px-6 py-2 uppercase tracking-widest text-[10px]">
+              <CheckCircle2 className="w-4 h-4 mr-2" /> Editable Window Open
+            </Badge>
+          )}
+        </div>
+
+        <section className="space-y-4 opacity-100 transition-opacity">
           {productMeta.map((p) => (
-            <Card key={p.type} className="border-none shadow-sm rounded-3xl overflow-hidden bg-white group hover:shadow-md transition-all">
+            <Card key={p.type} className={cn(
+              "border-none shadow-sm rounded-3xl overflow-hidden transition-all",
+              !editable ? "bg-muted/40 grayscale-[0.5]" : "bg-white group hover:shadow-md"
+            )}>
               <CardContent className="p-6">
-                <div className="flex items-center space-x-4 mb-6">
-                  <div className={cn("p-4 rounded-2xl group-hover:rotate-12 transition-transform", p.bg, p.color)}>
-                    <p.icon className="w-6 h-6" />
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center space-x-4">
+                    <div className={cn(
+                      "p-4 rounded-2xl transition-transform",
+                      editable ? "group-hover:rotate-12" : "",
+                      p.bg, 
+                      p.color
+                    )}>
+                      <p.icon className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-headline font-black text-lg">{p.type} Initial Stock</h3>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Limit: {MAX_MAIN_VALUE} {p.mainUnit}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-headline font-black text-lg">{p.type} Initial Stock</h3>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Limit: {MAX_MAIN_VALUE} {p.mainUnit}</p>
-                  </div>
+                  {!editable && <Lock className="w-5 h-5 text-muted-foreground/40" />}
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -173,9 +209,13 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                       type="text"
                       inputMode="numeric"
                       placeholder="0"
+                      disabled={!editable}
                       value={granularInventory[p.type].main === 0 ? '' : granularInventory[p.type].main}
                       onChange={(e) => handleInputChange(p.type, 'main', e.target.value)}
-                      className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-primary/5 focus:border-primary shadow-none"
+                      className={cn(
+                        "h-12 text-lg font-bold rounded-xl border-primary/10 bg-primary/5 focus:border-primary shadow-none",
+                        !editable && "bg-transparent border-transparent text-muted-foreground"
+                      )}
                     />
                   </div>
                   <div className="space-y-2">
@@ -184,9 +224,13 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                       type="text"
                       inputMode="numeric"
                       placeholder="0"
+                      disabled={!editable}
                       value={granularInventory[p.type].sub === 0 ? '' : granularInventory[p.type].sub}
                       onChange={(e) => handleInputChange(p.type, 'sub', e.target.value)}
-                      className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-primary/5 focus:border-primary shadow-none"
+                      className={cn(
+                        "h-12 text-lg font-bold rounded-xl border-primary/10 bg-primary/5 focus:border-primary shadow-none",
+                        !editable && "bg-transparent border-transparent text-muted-foreground"
+                      )}
                     />
                   </div>
                 </div>
@@ -195,18 +239,28 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
           ))}
         </section>
 
-        <div className="p-4 bg-primary/5 rounded-3xl border border-dashed border-primary/20">
-          <p className="text-[10px] text-center font-black uppercase tracking-widest text-primary/60 leading-relaxed">
-            Note: Stock for {format(selectedDate, 'dd MMM')} will be used to calculate leftover quantities for that specific day.
-          </p>
-        </div>
+        {editable ? (
+          <>
+            <div className="p-4 bg-primary/5 rounded-3xl border border-dashed border-primary/20">
+              <p className="text-[10px] text-center font-black uppercase tracking-widest text-primary/60 leading-relaxed">
+                Note: Stock for {format(selectedDate, 'dd MMM')} will be used to calculate leftover quantities for that specific day.
+              </p>
+            </div>
 
-        <Button 
-          className="w-full h-16 rounded-3xl bg-accent hover:bg-accent/90 text-white font-black text-xl shadow-xl shadow-accent/20 transition-all active:scale-95"
-          onClick={handleSave}
-        >
-          <Save className="w-6 h-6 mr-3" /> Save {format(selectedDate, 'MMM dd')} Stock
-        </Button>
+            <Button 
+              className="w-full h-16 rounded-3xl bg-accent hover:bg-accent/90 text-white font-black text-xl shadow-xl shadow-accent/20 transition-all active:scale-95"
+              onClick={handleSave}
+            >
+              <Save className="w-6 h-6 mr-3" /> Save {format(selectedDate, 'MMM dd')} Stock
+            </Button>
+          </>
+        ) : (
+          <div className="p-8 text-center bg-muted/20 rounded-[2.5rem] border border-dashed border-muted-foreground/20">
+            <Lock className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
+            <p className="text-sm font-black text-muted-foreground uppercase tracking-widest">Historical Data Locked</p>
+            <p className="text-[10px] text-muted-foreground/60 mt-1">You can only manage stock for the last 4 days.</p>
+          </div>
+        )}
       </div>
     </div>
   );
