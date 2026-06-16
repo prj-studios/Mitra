@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info, ChevronRight, ChevronLeft, Boxes, Upload } from 'lucide-react';
+import { Milk, Droplets, Package, ShoppingBasket, ArrowRight, UserCircle, Settings2, Download, TrendingUp, IndianRupee, Users, Wallet, FileText, LayoutGrid, Sparkles, BarChart3, Info, ChevronRight, ChevronLeft, Boxes, Upload, Calendar as CalendarIcon, ChevronDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +15,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar as CalendarPicker } from "@/components/ui/calendar";
 import {
   ChartContainer,
   ChartTooltip,
@@ -39,7 +45,7 @@ interface DashboardProps {
 }
 
 export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
-  const [today, setToday] = useState<string | null>(null);
+  const [summaryDate, setSummaryDate] = useState<Date>(new Date());
   const [prices, setPrices] = useState<Prices>({ Milk: 60, Paneer: 400, Ghee: 600, Dahi: 80 });
   const [inventory, setInventory] = useState<Inventory>({ Milk: 0, Paneer: 0, Ghee: 0, Dahi: 0 });
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -48,18 +54,19 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AutomatedStockSuggestionOutput | null>(null);
 
+  const dateStr = format(summaryDate, 'yyyy-MM-dd');
+
   useEffect(() => {
     setIsMounted(true);
-    setToday(format(new Date(), 'yyyy-MM-dd'));
   }, []);
 
   useEffect(() => {
-    if (activeProfileId && isMounted && today) {
+    if (activeProfileId && isMounted && dateStr) {
       setPrices(storage.getPrices(activeProfileId));
       setTransactions(storage.getTransactions(activeProfileId));
-      setInventory(storage.getInventory(activeProfileId, today));
+      setInventory(storage.getInventory(activeProfileId, dateStr));
     }
-  }, [activeProfileId, isMounted, today]);
+  }, [activeProfileId, isMounted, dateStr]);
 
   useEffect(() => {
     setEditPrices(prices);
@@ -74,10 +81,10 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     };
 
     let totalAmount = 0;
-    if (!today) return { productTotals: newTotals, grandTotal: 0, allChartsData: {} as any };
+    if (!dateStr) return { productTotals: newTotals, grandTotal: 0, allChartsData: {} as any };
 
     transactions
-      .filter(t => t.date === today && !t.isDuplicate)
+      .filter(t => t.date === dateStr && !t.isDuplicate)
       .forEach(t => {
         const type = t.productType as ProductType;
         if (newTotals[type]) {
@@ -106,7 +113,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
     });
 
     return { productTotals: newTotals, grandTotal: totalAmount, allChartsData: allData };
-  }, [transactions, today]);
+  }, [transactions, dateStr]);
 
   const handleAiPrediction = async () => {
     setIsAiLoading(true);
@@ -168,12 +175,12 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest mt-0.5">Quick Controls</p>
           </div>
           <div className="flex space-x-2">
-             <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 rounded-full h-10 w-10" onClick={() => onNavigate('inventory')}>
+             <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 rounded-full h-10 w-10" onClick={() => onNavigate('inventory')} type="button">
                 <Boxes className="w-5 h-5" />
               </Button>
             <Dialog>
               <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 rounded-full h-10 w-10">
+                <Button variant="ghost" size="icon" className="text-primary hover:bg-primary/5 rounded-full h-10 w-10" type="button">
                   <Settings2 className="w-5 h-5" />
                 </Button>
               </DialogTrigger>
@@ -225,14 +232,16 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       <section>
         <div className="flex items-center space-x-2 mb-4 px-1">
           <Boxes className="w-5 h-5 text-accent" />
-          <h3 className="font-headline font-black text-sm tracking-tight">Today's Stock Status</h3>
+          <h3 className="font-headline font-black text-sm tracking-tight">
+            {isSameDay(summaryDate, new Date()) ? "Today's" : format(summaryDate, 'dd MMM') + "'s"} Stock Status
+          </h3>
         </div>
         <Card className="border-none shadow-sm rounded-[2rem] bg-white p-6 overflow-hidden">
           <div className="space-y-6">
             {productMeta.map((p) => {
               const currentStock = inventory[p.type] || 0;
-              const soldToday = productTotals[p.type].qty;
-              const totalInitial = currentStock + soldToday;
+              const soldInShift = productTotals[p.type].qty;
+              const totalInitial = currentStock + soldInShift;
               const percentLeft = totalInitial > 0 ? (currentStock / totalInitial) * 100 : 0;
               
               return (
@@ -298,6 +307,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             variant="default" 
             className="w-full h-20 rounded-[2rem] bg-accent hover:bg-accent/90 text-white shadow-xl shadow-accent/20 transition-all group" 
             onClick={() => onNavigate('payments')}
+            type="button"
           >
             <div className="flex items-center justify-between w-full px-4">
               <div className="flex items-center">
@@ -319,6 +329,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                 key={action.label}
                 onClick={() => onNavigate(action.view)}
                 className="flex flex-col items-center justify-center p-5 bg-white border border-primary/5 rounded-[2rem] shadow-sm hover:shadow-md transition-all group"
+                type="button"
               >
                 <div className={cn("p-4 rounded-2xl mb-3 text-white transition-transform group-hover:scale-110", action.color)}>
                   <action.icon className="w-6 h-6" />
@@ -336,9 +347,21 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             <div className="p-8">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-primary font-headline font-black text-xl tracking-tight">Shift Summary</h3>
-                <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full px-3 py-1 uppercase tracking-widest">
-                  {today ? format(new Date(), 'dd MMM') : '...'}
-                </Badge>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full px-3 py-1 uppercase tracking-widest h-auto">
+                      {format(summaryDate, 'dd MMM')} <ChevronDown className="w-3 h-3 ml-1" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0 rounded-3xl" align="end">
+                    <CalendarPicker 
+                      mode="single" 
+                      selected={summaryDate} 
+                      onSelect={(d) => d && setSummaryDate(d)} 
+                      disabled={(d) => d > new Date()}
+                    />
+                  </PopoverContent>
+                </Popover>
               </div>
               
               <div className="grid grid-cols-2 gap-4">
@@ -389,4 +412,8 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       </section>
     </div>
   );
+}
+
+function isSameDay(d1: Date, d2: Date) {
+  return format(d1, 'yyyy-MM-dd') === format(d2, 'yyyy-MM-dd');
 }
