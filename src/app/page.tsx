@@ -18,8 +18,18 @@ import { Toaster } from '@/components/ui/toaster';
 import { ProductType, storage } from '@/lib/storage';
 
 export default function Home() {
-  // Splash starts as true on mount (Refresh/Restart)
-  const [showSplash, setShowSplash] = useState(true);
+  // Determine initial splash state: Show on refresh/navigate, hide on back/forward
+  const [showSplash, setShowSplash] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    
+    // Check navigation type to avoid splash on "Back"
+    const navEntries = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    if (navEntries.length > 0 && navEntries[0].type === 'back_forward') {
+      return false;
+    }
+    return true;
+  });
+
   const [currentView, setCurrentView] = useState('home');
   const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
@@ -29,8 +39,8 @@ export default function Home() {
   useEffect(() => {
     setActiveProfileId(storage.getActiveProfileId());
     
-    // Set initial history state for the home page
-    if (typeof window !== 'undefined') {
+    // Set initial history state for the home page if none exists
+    if (typeof window !== 'undefined' && !window.history.state) {
       window.history.replaceState({ view: 'home', product: 'Milk', memberId: null }, "", "");
     }
   }, []);
@@ -63,6 +73,8 @@ export default function Home() {
   const handleSetProfile = (id: string | null) => {
     setActiveProfileId(id);
     storage.setActiveProfileId(id);
+    // If logging in (profile select), we can optionally show splash 
+    // but per user request to avoid irritation, we keep it false if already false
   };
 
   const handleSplashComplete = () => {
