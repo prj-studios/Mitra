@@ -413,7 +413,7 @@ export function StatementsView({ onBack, onNavigate, activeProfileId }: Statemen
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-3">
             {onBack && <Button variant="ghost" size="icon" className="text-primary h-10 w-10 rounded-full" onClick={onBack}><ArrowLeft className="w-6 h-6" /></Button>}
-            <h2 className="text-2xl font-headline font-black text-primary">Route Analysis</h2>
+            <h2 className="text-2xl font-headline font-black text-primary">Reports</h2>
           </div>
         </div>
 
