@@ -46,3 +46,7 @@ firestore-debug.lognode_modules/
 .firebase/
 firebase-debug.log
 .env
+node_modules/
+.firebase/
+firebase-debug.log
+.env
