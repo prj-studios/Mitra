@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Splash } from '@/components/Splash';
 import { AppHeader } from '@/components/AppHeader';
 import { AppFooter } from '@/components/AppFooter';
@@ -26,6 +26,29 @@ export default function Home() {
 
   useEffect(() => {
     setActiveProfileId(storage.getActiveProfileId());
+    
+    // Set initial history state for the home page
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ view: 'home', product: 'Milk', memberId: null }, "", "");
+    }
+  }, []);
+
+  // Listen for browser back/forward buttons
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (event.state) {
+        const { view, product, memberId } = event.state;
+        setCurrentView(view || 'home');
+        if (product) setSelectedProduct(product);
+        setInitialMemberId(memberId || null);
+      } else {
+        setCurrentView('home');
+        setInitialMemberId(null);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   useEffect(() => {
@@ -45,47 +68,60 @@ export default function Home() {
   }
 
   const navigateTo = (view: string, product?: ProductType, memberId?: string) => {
+    const prod = product || selectedProduct;
+    const mid = memberId || null;
+
+    // Push to browser history so back button works
+    if (typeof window !== 'undefined') {
+      window.history.pushState({ view, product: prod, memberId: mid }, "", "");
+    }
+
     if (product) setSelectedProduct(product);
     if (memberId) setInitialMemberId(memberId);
     else setInitialMemberId(null);
     setCurrentView(view);
   };
 
-  const renderContent = () => {
-    const onBack = () => {
+  const handleBackAction = () => {
+    // If we are not at home, standard browser "back" behavior
+    if (currentView !== 'home') {
+      window.history.back();
+    } else {
       setInitialMemberId(null);
       setCurrentView('home');
-    };
-    
+    }
+  };
+
+  const renderContent = () => {
     if (!activeProfileId && currentView !== 'accounts') {
-      return <AccountManagement onBack={onBack} onSelectProfile={handleSetProfile} />;
+      return <AccountManagement onBack={handleBackAction} onSelectProfile={handleSetProfile} />;
     }
 
     switch (currentView) {
       case 'home':
         return <Dashboard onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
       case 'consumption':
-        return <ConsumptionView onBack={onBack} productType={selectedProduct} activeProfileId={activeProfileId!} />;
+        return <ConsumptionView onBack={handleBackAction} productType={selectedProduct} activeProfileId={activeProfileId!} />;
       case 'members':
         return (
           <MemberManagement 
-            onBack={onBack} 
+            onBack={handleBackAction} 
             activeProfileId={activeProfileId!} 
             initialEditingMemberId={initialMemberId || undefined}
           />
         );
       case 'statements':
-        return <StatementsView onBack={onBack} onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
+        return <StatementsView onBack={handleBackAction} onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
       case 'import':
-        return <ImportView onBack={onBack} activeProfileId={activeProfileId!} />;
+        return <ImportView onBack={handleBackAction} activeProfileId={activeProfileId!} />;
       case 'accounts':
-        return <AccountManagement onBack={onBack} onSelectProfile={handleSetProfile} />;
+        return <AccountManagement onBack={handleBackAction} onSelectProfile={handleSetProfile} />;
       case 'payments':
-        return <PaymentView onBack={onBack} activeProfileId={activeProfileId!} />;
+        return <PaymentView onBack={handleBackAction} activeProfileId={activeProfileId!} />;
       case 'bin':
-        return <BinView onBack={onBack} activeProfileId={activeProfileId!} />;
+        return <BinView onBack={handleBackAction} activeProfileId={activeProfileId!} />;
       case 'inventory':
-        return <InventoryView onBack={onBack} activeProfileId={activeProfileId!} />;
+        return <InventoryView onBack={handleBackAction} activeProfileId={activeProfileId!} />;
       default:
         return <Dashboard onNavigate={navigateTo} activeProfileId={activeProfileId!} />;
     }
