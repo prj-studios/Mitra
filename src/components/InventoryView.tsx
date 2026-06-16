@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -36,6 +35,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
     Dahi: { main: 0, sub: 0 },
   });
   const [isMounted, setIsMounted] = useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
   const dateStr = format(selectedDate, 'yyyy-MM-dd');
 
@@ -135,7 +135,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
         </div>
         
         <div className="relative z-10">
-          <Popover>
+          <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
             <PopoverTrigger asChild>
               <Button 
                 variant="outline" 
@@ -158,7 +158,12 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
               <CalendarPicker 
                 mode="single" 
                 selected={selectedDate} 
-                onSelect={(d) => d && setSelectedDate(d)} 
+                onSelect={(d) => {
+                  if (d) {
+                    setSelectedDate(d);
+                    setIsCalendarOpen(false);
+                  }
+                }} 
                 disabled={(date) => date > new Date()} 
                 className="rounded-3xl"
               />

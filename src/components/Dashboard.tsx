@@ -53,6 +53,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   const [isMounted, setIsMounted] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AutomatedStockSuggestionOutput | null>(null);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
   const dateStr = format(summaryDate, 'yyyy-MM-dd');
 
@@ -347,7 +348,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
             <div className="p-8">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-primary font-headline font-black text-xl tracking-tight">Shift Summary</h3>
-                <Popover>
+                <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                   <PopoverTrigger asChild>
                     <Button variant="ghost" className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full px-3 py-1 uppercase tracking-widest h-auto">
                       {format(summaryDate, 'dd MMM')} <ChevronDown className="w-3 h-3 ml-1" />
@@ -357,7 +358,12 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
                     <CalendarPicker 
                       mode="single" 
                       selected={summaryDate} 
-                      onSelect={(d) => d && setSummaryDate(d)} 
+                      onSelect={(d) => {
+                        if (d) {
+                          setSummaryDate(d);
+                          setIsCalendarOpen(false);
+                        }
+                      }} 
                       disabled={(d) => d > new Date()}
                     />
                   </PopoverContent>
