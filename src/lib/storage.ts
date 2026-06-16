@@ -132,15 +132,17 @@ export const storage = {
     if (!profileId) return;
     localStorage.setItem(`${STORAGE_KEYS.PRICES}_${profileId}`, JSON.stringify(prices));
   },
-  getInventory: (profileId: string): Inventory => {
+  getInventory: (profileId: string, date?: string): Inventory => {
     const defaultInv = { Milk: 0, Paneer: 0, Ghee: 0, Dahi: 0 };
     if (typeof window === 'undefined' || !profileId) return defaultInv;
-    const data = localStorage.getItem(`${STORAGE_KEYS.INVENTORY}_${profileId}`);
+    const targetDate = date || new Date().toISOString().split('T')[0];
+    const data = localStorage.getItem(`${STORAGE_KEYS.INVENTORY}_${profileId}_${targetDate}`);
     return data ? JSON.parse(data) : defaultInv;
   },
-  saveInventory: (profileId: string, inventory: Inventory) => {
+  saveInventory: (profileId: string, inventory: Inventory, date?: string) => {
     if (!profileId) return;
-    localStorage.setItem(`${STORAGE_KEYS.INVENTORY}_${profileId}`, JSON.stringify(inventory));
+    const targetDate = date || new Date().toISOString().split('T')[0];
+    localStorage.setItem(`${STORAGE_KEYS.INVENTORY}_${profileId}_${targetDate}`, JSON.stringify(inventory));
   },
   getBin: (profileId: string): TrashItem[] => {
     if (typeof window === 'undefined' || !profileId) return [];

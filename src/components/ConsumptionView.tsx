@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -45,9 +44,9 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
       setMembers(storage.getMembers(activeProfileId).sort((a, b) => a.displayOrder - b.displayOrder));
       setTransactions(storage.getTransactions(activeProfileId));
       setPrices(storage.getPrices(activeProfileId));
-      setInventory(storage.getInventory(activeProfileId));
+      setInventory(storage.getInventory(activeProfileId, format(selectedDate, 'yyyy-MM-dd')));
     }
-  }, [activeProfileId, isMounted]);
+  }, [activeProfileId, isMounted, selectedDate]);
 
   const weekStart = startOfWeek(selectedDate);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -94,16 +93,19 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     const totalQty = qtyMain + (qtySub / 1000);
     const totalAmount = totalQty * rate;
     
-    // Inventory Check
+    // Inventory Check for the specific date
+    const dateStr = format(selectedDate, 'yyyy-MM-dd');
+    const dayInventory = storage.getInventory(activeProfileId, dateStr);
+    
     const oldTx = getTx(editingMemberId);
     const oldQty = oldTx ? (oldTx.quantityMain + (oldTx.quantitySub || 0) / 1000) : 0;
     const diff = totalQty - oldQty;
 
-    if (inventory[productType] < diff && !isHoliday) {
+    if (dayInventory[productType] < diff && !isHoliday) {
       toast({ 
         variant: "destructive", 
         title: "Stock Alert", 
-        description: `Insufficient ${productType} stock. Only ${inventory[productType].toFixed(2)} left.` 
+        description: `Insufficient ${productType} stock for this day. Only ${dayInventory[productType].toFixed(2)} left.` 
       });
       return;
     }
@@ -118,15 +120,15 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
       holidayReason: editForm.holidayReason || ''
     } as Transaction;
     
-    const newInventory = { ...inventory, [productType]: Math.max(0, inventory[productType] - diff) };
-    storage.saveInventory(activeProfileId, newInventory);
+    const newInventory = { ...dayInventory, [productType]: Math.max(0, dayInventory[productType] - diff) };
+    storage.saveInventory(activeProfileId, newInventory, dateStr);
     setInventory(newInventory);
 
     const newTxs = [...transactions.filter(t => t.id !== updatedTx.id), updatedTx];
     storage.saveTransactions(activeProfileId, newTxs);
     setTransactions(newTxs);
     setEditingMemberId(null);
-    toast({ title: "Entry Saved", description: "Quantities updated and stock deducted." });
+    toast({ title: "Entry Saved", description: `Quantities updated and ${dateStr} stock deducted.` });
   };
 
   const unitMain = productType === 'Milk' ? 'Liter' : 'Kilogram';
@@ -134,19 +136,15 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const handleNumericInputChange = (field: string, val: string, isInteger: boolean = false) => {
-    // Strict integer-only filtering and 3-digit truncation
-    // Strips everything except digits 0-9
     const cleanVal = val.replace(/[^0-9]/g, '');
     const truncatedVal = cleanVal.slice(0, 3);
     let numericVal = parseInt(truncatedVal) || 0;
-    
     setEditForm(prev => ({ ...prev, [field]: Math.max(0, numericVal) }));
   };
 
-  // Special handler for Rate which can be a float but still subject to 3-digit rule
   const handleRateInputChange = (val: string) => {
     const cleanVal = val.replace(/[^0-9.]/g, '');
-    const truncatedVal = cleanVal.slice(0, 5); // Allowing a few more for rate e.g. 123.4
+    const truncatedVal = cleanVal.slice(0, 5);
     let numericVal = parseFloat(truncatedVal) || 0;
     setEditForm(prev => ({ ...prev, rate: Math.max(0, numericVal) }));
   };

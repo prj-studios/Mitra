@@ -54,12 +54,12 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
   }, []);
 
   useEffect(() => {
-    if (activeProfileId && isMounted) {
+    if (activeProfileId && isMounted && today) {
       setPrices(storage.getPrices(activeProfileId));
       setTransactions(storage.getTransactions(activeProfileId));
-      setInventory(storage.getInventory(activeProfileId));
+      setInventory(storage.getInventory(activeProfileId, today));
     }
-  }, [activeProfileId, isMounted]);
+  }, [activeProfileId, isMounted, today]);
 
   useEffect(() => {
     setEditPrices(prices);
@@ -225,7 +225,7 @@ export function Dashboard({ onNavigate, activeProfileId }: DashboardProps) {
       <section>
         <div className="flex items-center space-x-2 mb-4 px-1">
           <Boxes className="w-5 h-5 text-accent" />
-          <h3 className="font-headline font-black text-sm tracking-tight">Stock Left</h3>
+          <h3 className="font-headline font-black text-sm tracking-tight">Today's Stock Status</h3>
         </div>
         <Card className="border-none shadow-sm rounded-[2rem] bg-white p-6 overflow-hidden">
           <div className="space-y-6">

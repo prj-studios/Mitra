@@ -1,14 +1,14 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Package, Save, TrendingUp, CheckCircle2, Droplet, Weight } from 'lucide-react';
+import { ArrowLeft, Package, Save, TrendingUp, CheckCircle2, Droplet, Weight, Calendar } from 'lucide-react';
 import { storage, Inventory, ProductType } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 interface InventoryViewProps {
   onBack: () => void;
@@ -24,6 +24,7 @@ const MAX_MAIN_VALUE = 500;
 const MAX_SUB_VALUE = 1000;
 
 export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
+  const [today] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [granularInventory, setGranularInventory] = useState<Record<ProductType, GranularInventory>>({
     Milk: { main: 0, sub: 0 },
     Paneer: { main: 0, sub: 0 },
@@ -35,7 +36,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
   useEffect(() => {
     setIsMounted(true);
     if (activeProfileId) {
-      const inv = storage.getInventory(activeProfileId);
+      const inv = storage.getInventory(activeProfileId, today);
       const newGranular: Record<ProductType, GranularInventory> = {
         Milk: { main: Math.floor(inv.Milk || 0), sub: Math.round(((inv.Milk || 0) % 1) * 1000) },
         Paneer: { main: Math.floor(inv.Paneer || 0), sub: Math.round(((inv.Paneer || 0) % 1) * 1000) },
@@ -44,7 +45,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
       };
       setGranularInventory(newGranular);
     }
-  }, [activeProfileId]);
+  }, [activeProfileId, today]);
 
   const handleSave = () => {
     const finalInventory: Inventory = {
@@ -54,22 +55,19 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
       Dahi: granularInventory.Dahi.main + (granularInventory.Dahi.sub / 1000),
     };
     
-    storage.saveInventory(activeProfileId, finalInventory);
+    storage.saveInventory(activeProfileId, finalInventory, today);
     toast({
-      title: "Inventory Updated",
-      description: "Stock levels have been synchronized with your storage.",
+      title: "Stock Initialized",
+      description: `Today's (${format(new Date(), 'dd MMM')}) storage has been set.`,
     });
     onBack();
   };
 
   const handleInputChange = (type: ProductType, field: 'main' | 'sub', value: string) => {
-    // Strict integer-only filtering and 3-digit truncation as requested
-    // Strips everything including decimal points, symbols, and alphabets
     const cleanValue = value.replace(/[^0-9]/g, '');
     const truncatedValue = cleanValue.slice(0, 3);
     let num = parseInt(truncatedValue) || 0;
     
-    // Safety Limits
     const max = field === 'main' ? MAX_MAIN_VALUE : MAX_SUB_VALUE;
     
     if (num > max) {
@@ -109,13 +107,13 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
           <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-10 w-10 rounded-full" onClick={onBack}>
             <ArrowLeft className="w-6 h-6" />
           </Button>
-          <h2 className="text-2xl font-headline font-black">Stock Center</h2>
+          <h2 className="text-2xl font-headline font-black">Today's Stock</h2>
         </div>
         <div className="bg-white/10 p-4 rounded-3xl border border-white/20 backdrop-blur-sm relative z-10">
-          <p className="text-[10px] uppercase font-black tracking-widest text-white/60 mb-1">Status</p>
+          <p className="text-[10px] uppercase font-black tracking-widest text-white/60 mb-1">Date</p>
           <div className="flex items-center space-x-2">
-            <CheckCircle2 className="w-5 h-5 text-accent" />
-            <span className="font-bold">Real-time inventory active</span>
+            <Calendar className="w-5 h-5 text-accent" />
+            <span className="font-bold">{format(new Date(), 'EEEE, dd MMMM yyyy')}</span>
           </div>
         </div>
       </div>
@@ -130,7 +128,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
                     <p.icon className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="font-headline font-black text-lg">{p.type} Storage</h3>
+                    <h3 className="font-headline font-black text-lg">{p.type} Initial Stock</h3>
                     <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Limit: {MAX_MAIN_VALUE} Units</p>
                   </div>
                 </div>
@@ -165,8 +163,8 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
         </section>
 
         <div className="p-4 bg-primary/5 rounded-3xl border border-dashed border-primary/20">
-          <p className="text-[10px] text-center font-black uppercase tracking-widest text-primary/60">
-            Safety Limits: {MAX_MAIN_VALUE} Units | {MAX_SUB_VALUE} Sub-Units
+          <p className="text-[10px] text-center font-black uppercase tracking-widest text-primary/60 leading-relaxed">
+            Note: This stock is specifically for today only. It will reset for tomorrow.
           </p>
         </div>
 
@@ -174,7 +172,7 @@ export function InventoryView({ onBack, activeProfileId }: InventoryViewProps) {
           className="w-full h-16 rounded-3xl bg-accent hover:bg-accent/90 text-white font-black text-xl shadow-xl shadow-accent/20 transition-all active:scale-95"
           onClick={handleSave}
         >
-          <Save className="w-6 h-6 mr-3" /> Save Storage Quantities
+          <Save className="w-6 h-6 mr-3" /> Set Today's Initial Stock
         </Button>
       </div>
     </div>
