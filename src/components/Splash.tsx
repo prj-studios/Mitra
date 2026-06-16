@@ -56,11 +56,6 @@ export function Splash({ onComplete }: { onComplete: () => void }) {
             </div>
           </div>
         </div>
-
-        {/* Modern Progress Bar */}
-        <div className="mt-16 w-48 h-1 bg-primary/5 rounded-full overflow-hidden">
-          <div className="h-full bg-primary rounded-full animate-progress shadow-[0_0_10px_rgba(23,109,186,0.5)]" />
-        </div>
       </div>
 
       {/* Footer Branding - Anchored to bottom to avoid intersection */}
