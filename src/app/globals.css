@@ -61,22 +61,57 @@
   }
 }
 
-@keyframes drop {
-  0% { transform: translateY(-20px); opacity: 0; }
-  50% { opacity: 1; }
-  100% { transform: translateY(0); opacity: 1; }
+/* Advanced Splash Animations */
+@keyframes milk-drop {
+  0% { transform: translateY(-100px) scaleY(1.2); opacity: 0; }
+  60% { transform: translateY(0) scaleY(0.8); opacity: 1; }
+  80% { transform: scaleY(1.1); }
+  100% { transform: scaleY(1); opacity: 1; }
 }
 
-.milk-drop {
-  animation: drop 1.5s ease-out forwards;
+@keyframes ripple {
+  0% { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(2.5); opacity: 0; }
 }
 
-@keyframes splash-fade {
-  0% { opacity: 1; transform: scale(1); }
-  90% { opacity: 1; transform: scale(1.05); }
-  100% { opacity: 0; transform: scale(1.1); visibility: hidden; }
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 
-.splash-container {
-  animation: splash-fade 3s ease-in-out forwards;
+@keyframes text-reveal {
+  0% { filter: blur(10px); opacity: 0; transform: translateY(20px); }
+  100% { filter: blur(0); opacity: 1; transform: translateY(0); }
+}
+
+@keyframes progress-load {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+
+.animate-milk-drop {
+  animation: milk-drop 1.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.animate-ripple {
+  animation: ripple 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-text-reveal {
+  animation: text-reveal 0.8s ease-out forwards;
+}
+
+.animate-progress {
+  animation: progress-load 2.2s linear forwards;
+}
+
+.glass-morphism {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
 }
