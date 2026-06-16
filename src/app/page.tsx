@@ -18,7 +18,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { ProductType, storage } from '@/lib/storage';
 
 export default function Home() {
-  const [showSplash, setShowSplash] = useState(false);
+  // Splash starts as true on mount (Refresh/Restart)
+  const [showSplash, setShowSplash] = useState(true);
   const [currentView, setCurrentView] = useState('home');
   const [selectedProduct, setSelectedProduct] = useState<ProductType>('Milk');
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
@@ -26,12 +27,6 @@ export default function Home() {
   const scrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    // Check if splash has been shown in this session
-    const hasShownSplash = sessionStorage.getItem('milkmitra_splash_shown');
-    if (!hasShownSplash) {
-      setShowSplash(true);
-    }
-
     setActiveProfileId(storage.getActiveProfileId());
     
     // Set initial history state for the home page
@@ -72,7 +67,6 @@ export default function Home() {
 
   const handleSplashComplete = () => {
     setShowSplash(false);
-    sessionStorage.setItem('milkmitra_splash_shown', 'true');
   };
 
   const navigateTo = (view: string, product?: ProductType, memberId?: string) => {
@@ -91,7 +85,6 @@ export default function Home() {
   };
 
   const handleBackAction = () => {
-    // If we are not at home, standard browser "back" behavior
     if (currentView !== 'home') {
       window.history.back();
     } else {

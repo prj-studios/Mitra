@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -93,7 +94,6 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
     const totalQty = qtyMain + (qtySub / 1000);
     const totalAmount = totalQty * rate;
     
-    // Inventory Check for the specific date
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
     const dayInventory = storage.getInventory(activeProfileId, dateStr);
     
@@ -135,7 +135,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
   const unitSub = productType === 'Milk' ? 'Milliliter' : 'Gram';
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  const handleNumericInputChange = (field: string, val: string, isInteger: boolean = false) => {
+  const handleNumericInputChange = (field: string, val: string) => {
     const cleanVal = val.replace(/[^0-9]/g, '');
     const truncatedVal = cleanVal.slice(0, 3);
     let numericVal = parseInt(truncatedVal) || 0;
@@ -157,7 +157,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
         <div className="flex items-center justify-between mb-4 px-2">
           <div className="flex items-center space-x-2">
             {onBack && (
-              <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-10 w-10 rounded-full" onClick={onBack}>
+              <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-10 w-10 rounded-full" onClick={onBack} type="button">
                 <ArrowLeft className="w-6 h-6" />
               </Button>
             )}
@@ -176,10 +176,10 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
             </Select>
           </div>
           <div className="flex space-x-1">
-            <Button variant="ghost" size="icon" className="h-10 w-10 text-white rounded-full hover:bg-white/10" onClick={() => setSelectedDate(subDays(selectedDate, 1))}>
+            <Button variant="ghost" size="icon" className="h-10 w-10 text-white rounded-full hover:bg-white/10" onClick={() => setSelectedDate(subDays(selectedDate, 1))} type="button">
               <ChevronLeft className="w-6 h-6" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-10 w-10 text-white rounded-full hover:bg-white/10" onClick={() => setSelectedDate(addDays(selectedDate, 1))}>
+            <Button variant="ghost" size="icon" className="h-10 w-10 text-white rounded-full hover:bg-white/10" onClick={() => setSelectedDate(addDays(selectedDate, 1))} type="button">
               <ChevronRight className="w-6 h-6" />
             </Button>
           </div>
@@ -191,6 +191,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
             return (
               <button
                 key={day.toISOString()}
+                type="button"
                 onClick={() => setSelectedDate(day)}
                 className={`flex flex-col items-center flex-1 min-w-[48px] py-3 px-2 rounded-2xl transition-all duration-300 ${
                   isSelected ? 'bg-white text-primary shadow-xl scale-110' : 'text-white/60 hover:bg-white/10'
@@ -295,7 +296,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                                 inputMode="numeric"
                                 value={editForm.quantityMain === 0 ? '' : editForm.quantityMain}
                                 placeholder="0"
-                                onChange={e => handleNumericInputChange('quantityMain', e.target.value, true)} 
+                                onChange={e => handleNumericInputChange('quantityMain', e.target.value)} 
                                 className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
                               />
                             </div>
@@ -306,7 +307,7 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                                 inputMode="numeric"
                                 value={editForm.quantitySub === 0 ? '' : editForm.quantitySub}
                                 placeholder="0"
-                                onChange={e => handleNumericInputChange('quantitySub', e.target.value, true)} 
+                                onChange={e => handleNumericInputChange('quantitySub', e.target.value)} 
                                 className="h-12 text-lg font-bold rounded-xl border-primary/10 bg-white focus:border-primary shadow-sm" 
                               />
                             </div>
@@ -336,10 +337,10 @@ export function ConsumptionView({ onBack, productType, activeProfileId }: Consum
                       )}
 
                       <div className="flex space-x-2">
-                        <Button className="flex-1 h-12 bg-accent hover:bg-accent/90 text-white font-bold rounded-xl shadow-lg shadow-accent/20" onClick={saveEdit}>
+                        <Button type="button" className="flex-1 h-12 bg-accent hover:bg-accent/90 text-white font-bold rounded-xl shadow-lg shadow-accent/20" onClick={saveEdit}>
                           <Check className="w-5 h-5 mr-2" /> Save & Deduct Stock
                         </Button>
-                        <Button variant="outline" className="h-12 rounded-xl border-primary/10 text-muted-foreground font-bold px-6" onClick={() => setEditingMemberId(null)}>
+                        <Button type="button" variant="outline" className="h-12 rounded-xl border-primary/10 text-muted-foreground font-bold px-6" onClick={() => setEditingMemberId(null)}>
                           Cancel
                         </Button>
                       </div>
